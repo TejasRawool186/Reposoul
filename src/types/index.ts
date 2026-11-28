@@ -731,3 +731,84 @@ export interface MonitorOptions {
   /** Whether to report initial file scan as events (default: false) */
   ignoreInitial?: boolean;
 }
+
+// ─── Validation & Release types (Phase 7) ────────────────────────────────────
+
+/** Detected project type for a cloned repository */
+export type ProjectType =
+  | 'node'
+  | 'python'
+  | 'rust'
+  | 'go'
+  | 'java'
+  | 'unknown';
+
+/** A single validation check with result */
+export interface ValidationCheck {
+  id: string;
+  name: string;
+  category: 'structure' | 'build' | 'test' | 'lint' | 'security' | 'git';
+  pass: boolean;
+  severity: 'high' | 'medium' | 'low';
+  detail: string;
+  durationMs?: number;
+}
+
+/** Result of a full workspace validation run */
+export interface ValidationRunResult {
+  workspaceId: string;
+  repository: string;
+  projectType: ProjectType;
+  score: number;
+  passed: number;
+  failed: number;
+  checks: ValidationCheck[];
+  warnings: string[];
+  ranAt: string;
+  durationMs: number;
+}
+
+/** Options for a validation run */
+export interface ValidationRunOptions {
+  /** Run build command (default: true) */
+  runBuild?: boolean;
+  /** Run test command (default: true) */
+  runTests?: boolean;
+  /** Run lint command (default: true) */
+  runLint?: boolean;
+  /** Timeout per subprocess in ms (default: 60000) */
+  subprocessTimeoutMs?: number;
+  /** Require explicit approval before running subprocesses */
+  requireApproval?: boolean;
+}
+
+/** A file changed in the workspace diff */
+export interface ContributionFile {
+  path: string;
+  status: 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked';
+  linesAdded: number;
+  linesRemoved: number;
+}
+
+/** A suggested PR section */
+export interface PrSection {
+  title: string;
+  content: string;
+}
+
+/** Full contribution report for a workspace */
+export interface ContributionReport {
+  workspaceId: string;
+  repository: string;
+  generatedAt: string;
+  headCommit: string | null;
+  currentBranch: string | null;
+  changedFiles: ContributionFile[];
+  totalFilesChanged: number;
+  totalLinesAdded: number;
+  totalLinesRemoved: number;
+  prTitle: string;
+  prBody: string;
+  prSections: PrSection[];
+  warnings: string[];
+}
