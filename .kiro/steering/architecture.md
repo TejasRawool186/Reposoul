@@ -153,3 +153,122 @@ src/mcp/
   depend on Kiro internals; integration happens through open formats (blueprint files,
   and later an MCP server, which is explicitly out of scope until Phase 5)
 - No Kiro-specific code may be added before Phase 5 without a design review
+
+---
+
+## Phase 1–8 additions (AI Discovery → Hardening)
+
+### Phase 1 — AI Semantic Discovery
+
+| Module | Responsibility |
+|---|---|
+| `services/query-understanding.ts` | `QueryUnderstandingService` — Groq LLM + deterministic regex fallback; interprets natural language into `SearchIntent` |
+| `services/embedding-service.ts` | `EmbeddingService` — Groq `nomic-embed-text-v1_5` + 256-dim BOW fallback; cosine similarity; in-memory cache |
+| `services/repository-ranker.ts` | `RepositoryRanker` — hybrid scoring: 35% semantic + 30% abandonment + 25% revival + 10% tech opportunity |
+| `services/semantic-discovery.ts` | `SemanticDiscoveryService` — full AI pipeline orchestrator: interpret → search → embed → analyse → rank |
+
+New dashboard routes: `POST /api/ai-search` → `SemanticDiscoveryService.search()`.  
+New dashboard page: `/discover` — natural language search, suggestions, recent searches, ranked results.
+
+### Phase 2 — Workspace Manager
+
+| Module | Responsibility |
+|---|---|
+| `services/workspace-manager.ts` | `WorkspaceManager` — shallow-clone via `simple-git`, `prepare()` / `prepareNoClone()` / `cloneOnly()` / `readInfo()` |
+
+New types: `WorkspaceCloneResult`, `WorkspaceResult`, `WorkspaceInfo`.  
+CLI `workspace` command upgraded with `--no-clone`, `--full-clone`, `--max-size-mb`, `--blueprint-file`.  
+Security: input validated by regex; argument arrays for all git calls.
+
+### Phase 3 — Kiro Launcher + Registry
+
+| Module | Responsibility |
+|---|---|
+| `services/workspace-registry.ts` | `WorkspaceRegistry` — JSON persistence at `~/.reposoul/workspaces.json`; atomic writes (temp+rename) |
+| `services/kiro-launcher.ts` | `KiroLauncherService` — detects Kiro/VSCode via `which`/`where`; opens workspace in best available editor |
+
+New dashboard pages: `/workspaces` (list).  
+New routes: `GET/POST /api/workspaces`, `GET/PATCH/DELETE /api/workspaces/[id]`, `GET/POST /api/workspaces/[id]/open`.
+
+### Phase 4 — Live Monitoring
+
+| Module | Responsibility |
+|---|---|
+| `services/workspace-monitor.ts` | `WorkspaceMonitorService` — chokidar watcher, 300 ms debounce, `getStatus()` + `getDiff()` via simple-git |
+| `services/workspace-events.ts` | `WorkspaceEventService` — 100-event ring buffer, SSE `ReadableStream` factory, `globalEventService` singleton |
+
+New routes: `GET /api/workspaces/[id]/status`, `GET /api/workspaces/[id]/diff`, `GET /api/workspaces/[id]/events` (SSE).
+
+### Phase 5 — Live Dashboard
+
+New client hook: `web/lib/use-workspace-events.ts` — SSE client, auto-reconnect, `Last-Event-ID` resume.  
+New dashboard page: `/workspaces/[id]` — 6-tab detail page (Overview, Files, Git, Validation, Events, Release).  
+New tab components: `web/components/workspace/` — OverviewTab, FilesTab, GitTab, ValidationTab, TasksTab, ReleaseTab.  
+New routes: `POST/GET /api/workspaces/[id]/monitor`, `GET /api/validate`.
+
+### Phase 6 — MCP Activity Tools
+
+7 new MCP tools added to `src/mcp/tools.ts` and `src/mcp/handlers.ts`:  
+`list_workspaces`, `get_workspace_status`, `report_task_started`, `report_task_progress`,  
+`report_task_completed`, `report_task_failed`, `report_validation_result`.  
+MCP server now exposes **12 tools** total.
+
+### Phase 7 — Validation & Release
+
+| Module | Responsibility |
+|---|---|
+| `services/validation-service.ts` | `ValidationService` — project-type detection, 5 structural checks, subprocess build/test/lint via `execFile` arrays |
+| `services/contribution-report.ts` | `ContributionReportService` — git diff summary, linesAdded/removed, PR title+body draft |
+
+Security: `requireApproval: true` by default; subprocesses gated; all `cwd` values resolved.  
+New routes: `GET/POST /api/workspaces/[id]/validate`, `GET /api/workspaces/[id]/release`.  
+New pages: `/workspaces/[id]/validate`, `/workspaces/[id]/release`.
+
+### Phase 8 — Integration & Hardening
+
+| Module | Responsibility |
+|---|---|
+| `services/saved-repo-service.ts` | `SavedRepoService` — shortlist persistence at `~/.reposoul/saved-repos.json`; validates `full_name` before storing |
+| `services/search-history-service.ts` | `SearchHistoryService` — 50-entry ring, deduplicates by query, atomic writes |
+
+New routes: `GET/POST/DELETE /api/saved-repos`, `GET/POST/DELETE /api/search-history`.  
+New pages: `/settings` (token + Groq key + workspace dir; all browser-storage only).  
+Header: Discover, AI Search, Workspaces, Settings nav links.
+
+### Complete service inventory (Phase 8)
+
+```
+src/services/
+├── github.ts                   GitHub REST client
+├── analyzer.ts                 Rule-based scoring
+├── dependency-analyzer.ts      npm + language dependency health
+├── multi-language-analyzer.ts  Language dispatch
+├── language-analyzers/         python / rust / go / java
+├── fork-analyzer.ts            Fork ecosystem comparison
+├── ml-trainer.ts               Linear/logistic regression training
+├── ml-predictor.ts             Model loading + prediction
+├── organization-scanner.ts     Org/user tech-debt scan
+├── blueprint-generator.ts      RevivalBlueprint derivation (pure)
+├── blueprint-formatter.ts      Blueprint formatting (json/md/text)
+├── query-understanding.ts      NLP query → SearchIntent
+├── embedding-service.ts        Text embeddings + cosine similarity
+├── repository-ranker.ts        Hybrid scoring ranker
+├── semantic-discovery.ts       AI discovery pipeline orchestrator
+├── workspace-manager.ts        Git clone + workspace scaffold
+├── workspace-registry.ts       Workspace JSON persistence
+├── kiro-launcher.ts            Editor detection + launch
+├── workspace-monitor.ts        Chokidar fs watcher + git status
+├── workspace-events.ts         SSE event bus + ring buffer
+├── validation-service.ts       Project-type detection + subprocess checks
+├── contribution-report.ts      Diff summary + PR draft
+├── saved-repo-service.ts       Shortlist JSON persistence
+└── search-history-service.ts   Search history JSON persistence
+```
+
+### Architecture decisions (Phase 1–8)
+
+18. **createRequire pattern in web API routes** — all routes load from `dist/` using `createRequire(path.join(distDir, '__placeholder__.js'))` for Turbopack/CommonJS compatibility.
+19. **globalEventService singleton** — `workspace-events.ts` exports a process-level singleton; all routes share the same SSE bus.
+20. **requireApproval guard** — `ValidationService` and its API route default `requireApproval: true`; subprocesses are opt-in only.
+21. **Credential storage policy** — GitHub tokens: sessionStorage (tab-scoped). Groq key + workspace dir: localStorage. No credentials are persisted server-side or in the registry.
+22. **Atomic writes** — `WorkspaceRegistry`, `SavedRepoService`, `SearchHistoryService` all write to a `.tmp` file then rename atomically to prevent corruption.

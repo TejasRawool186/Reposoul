@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -35,6 +35,47 @@ export default function HomePage() {
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
 
+  // Saved repos
+  const [savedRepos, setSavedRepos] = useState<any[]>([]);
+  const [savingId, setSavingId] = useState<number | null>(null);
+
+  const fetchSaved = useCallback(async () => {
+    try {
+      const res = await fetch('/api/saved-repos');
+      const data = await res.json();
+      setSavedRepos(data.repos ?? []);
+    } catch { /* non-fatal */ }
+  }, []);
+
+  useEffect(() => { fetchSaved(); }, [fetchSaved]);
+
+  async function saveRepo(repo: any) {
+    setSavingId(repo.id);
+    try {
+      await fetch('/api/saved-repos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ repository: repo }),
+      });
+      await fetchSaved();
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  async function unsaveRepo(id: string) {
+    await fetch(`/api/saved-repos?id=${id}`, { method: 'DELETE' });
+    await fetchSaved();
+  }
+
+  function isSaved(repoFullName: string) {
+    return savedRepos.some(r => r.repository?.full_name?.toLowerCase() === repoFullName?.toLowerCase());
+  }
+
+  function getSavedId(repoFullName: string): string | undefined {
+    return savedRepos.find(r => r.repository?.full_name?.toLowerCase() === repoFullName?.toLowerCase())?.id;
+  }
+
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -57,8 +98,20 @@ export default function HomePage() {
 
   function handleAnalyze(e: React.FormEvent) {
     e.preventDefault();
-    const repo = analyzeInput.trim();
-    if (!repo.includes('/')) { setError('Enter repository in owner/repo format'); return; }
+    let repo = analyzeInput.trim();
+
+    // Accept full GitHub URLs — extract owner/repo from them
+    // e.g. https://github.com/owner/repo  or  github.com/owner/repo
+    const githubUrlMatch = repo.match(/(?:https?:\/\/)?github\.com\/([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i);
+    if (githubUrlMatch) {
+      repo = githubUrlMatch[1];
+    }
+
+    if (!repo.includes('/')) {
+      setError('Enter a repository as owner/repo or paste a full GitHub URL');
+      return;
+    }
+
     const [owner, name] = repo.split('/');
     router.push(`/investigate/${owner}/${name}`);
   }
@@ -90,7 +143,7 @@ export default function HomePage() {
             type="text"
             value={analyzeInput}
             onChange={e => setAnalyzeInput(e.target.value)}
-            placeholder="owner/repository-name"
+            placeholder="owner/repo  or  https://github.com/owner/repo"
             className="flex-1 bg-elevated border border-border rounded-lg px-3 py-2 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-primary transition-colors font-mono"
           />
           <Button type="submit" disabled={!analyzeInput.trim()}>Analyze</Button>
@@ -164,7 +217,16 @@ export default function HomePage() {
             <p className="text-sm text-text-muted mb-4">{results.length} repositories found</p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {results.map((repo: any) => (
-                <RepoCard key={repo.id} repo={repo} />
+                <div key={repo.id} className="flex flex-col gap-1">
+                  <RepoCard repo={repo} />
+                  <button
+                    onClick={() => isSaved(repo.full_name) ? unsaveRepo(getSavedId(repo.full_name)!) : saveRepo(repo)}
+                    disabled={savingId === repo.id}
+                    className={`text-xs text-left px-1 transition-colors ${isSaved(repo.full_name) ? 'text-warning hover:text-error' : 'text-text-muted hover:text-primary'}`}
+                  >
+                    {savingId === repo.id ? '…' : isSaved(repo.full_name) ? '★ Saved — click to remove' : '☆ Save to shortlist'}
+                  </button>
+                </div>
               ))}
             </div>
           </div>
@@ -178,6 +240,28 @@ export default function HomePage() {
           </div>
         )}
       </section>
+
+      {/* Saved repositories */}
+      {savedRepos.length > 0 && (
+        <section>
+          <h2 className="text-sm font-semibold text-text-muted uppercase tracking-wider mb-3">
+            Saved Repositories ({savedRepos.length})
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {savedRepos.map((entry: any) => (
+              <div key={entry.id} className="flex flex-col gap-1">
+                <RepoCard repo={entry.repository} />
+                <button
+                  onClick={() => unsaveRepo(entry.id)}
+                  className="text-xs text-left px-1 text-warning hover:text-error transition-colors"
+                >
+                  ★ Saved — click to remove
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -37,6 +37,9 @@ export function Header() {
           <Link href="/workspaces" className="px-3 py-1.5 rounded hover:bg-elevated text-text-secondary hover:text-text-primary transition-colors">
             Workspaces
           </Link>
+          <Link href="/settings" className="px-3 py-1.5 rounded hover:bg-elevated text-text-secondary hover:text-text-primary transition-colors">
+            Settings
+          </Link>
         </nav>
 
         {/* Token indicator */}
