@@ -196,6 +196,9 @@ export default function WorkspacesPage() {
 
                 {/* Actions */}
                 <div className="flex items-center gap-2 flex-shrink-0">
+                  <Link href={`/workspaces/${ws.id}`}>
+                    <Button size="sm" variant="secondary">Details</Button>
+                  </Link>
                   <Link href={`/investigate/${ws.repository.split('/')[0]}/${ws.repository.split('/')[1]}`}>
                     <Button size="sm" variant="secondary">Analyze</Button>
                   </Link>
