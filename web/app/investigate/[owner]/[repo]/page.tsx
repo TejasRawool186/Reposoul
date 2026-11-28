@@ -82,6 +82,17 @@ export default function InvestigatePage() {
 
   return (
     <div className="flex flex-col gap-6 animate-fade-in">
+      {/* Page heading — The Autopsy Room */}
+      <div>
+        <div className="text-text-muted uppercase tracking-widest mb-1" style={{ fontSize: '9px' }}>
+          The Autopsy Room
+        </div>
+        <h1 className="font-display text-4xl text-text-primary leading-none" style={{ letterSpacing: '-0.02em' }}>
+          {repo}
+        </h1>
+        <p className="text-text-muted text-xs mt-1 font-mono">{owner}</p>
+      </div>
+
       {/* Breadcrumb */}
       <nav className="text-sm text-text-muted flex items-center gap-2">
         <Link href="/" className="hover:text-primary transition-colors">Discover</Link>

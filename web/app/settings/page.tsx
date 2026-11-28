@@ -40,10 +40,12 @@ export default function SettingsPage() {
   const [wsDir,     setWsDir]     = useState('');
   const [wsDraft,   setWsDraft]   = useState('');
   const [saved,     setSaved]     = useState<string | null>(null);
+  const [calmMode,  setCalmMode]  = useState(false);
 
   useEffect(() => {
     setGroqKey(localStorage.getItem(GROQ_KEY) ?? '');
     setWsDir(localStorage.getItem(WS_DIR_KEY) ?? '');
+    setCalmMode(localStorage.getItem('reposoul:calm-mode') === 'true');
   }, []);
 
   function saveGitHub() {
@@ -85,6 +87,34 @@ export default function SettingsPage() {
     localStorage.removeItem('reposoul:recent-searches');
     setGroqKey(''); setWsDir('');
     flash('All browser settings cleared');
+  }
+
+  function CalmModeToggle() {
+    function toggle() {
+      const next = !calmMode;
+      localStorage.setItem('reposoul:calm-mode', String(next));
+      setCalmMode(next);
+      flash(next ? 'Calm mode on — effects disabled' : 'Atmosphere restored');
+      window.location.reload();
+    }
+    return (
+      <div className="flex items-center justify-between p-3 bg-elevated rounded-lg">
+        <div>
+          <p className="text-xs font-medium text-text-primary">Calm mode</p>
+          <p className="text-xs text-text-muted mt-0.5">
+            {calmMode ? 'All atmospheric effects disabled' : 'CRT scanlines and vignette active (subtle, non-interactive)'}
+          </p>
+        </div>
+        <button onClick={toggle}
+          className={`text-xs px-3 py-1.5 rounded border transition-colors ${
+            calmMode
+              ? 'border-success/40 text-success hover:bg-success/10'
+              : 'border-primary/40 text-primary hover:bg-primary/10'
+          }`}>
+          {calmMode ? 'Restore atmosphere' : 'Enable calm mode'}
+        </button>
+      </div>
+    );
   }
 
   function flash(msg: string) {
@@ -182,7 +212,13 @@ export default function SettingsPage() {
         </Field>
       </Section>
 
-      {/* Danger zone */}
+      {/* Atmosphere control */}
+      <Section title="Atmosphere & Effects"
+        description="Control the visual atmosphere. Calm mode disables all atmospheric overlays (CRT scanlines, vignette). Effects are always non-interactive and never touch code or diffs.">
+        <CalmModeToggle />
+      </Section>
+
+      {/* Data & Privacy */}
       <Section title="Data & Privacy"
         description="Manage locally stored data. No data is ever sent to REPOSOUL servers.">
         <div className="flex flex-col gap-2">

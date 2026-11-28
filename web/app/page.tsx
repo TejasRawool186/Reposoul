@@ -1,274 +1,216 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { GraveyardCard } from '@/components/GraveyardCard';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { RepoCard } from '@/components/RepoCard';
 import { Spinner } from '@/components/ui/Spinner';
 import { useToken } from '@/lib/token-context';
-import { searchRepositories } from '@/lib/api';
 
-const LANGUAGES = ['', 'TypeScript', 'JavaScript', 'Python', 'Rust', 'Go', 'Java', 'C++'];
-const STAR_OPTIONS = [
-  { label: 'Any', value: '' },
-  { label: '10+', value: '10' },
-  { label: '50+', value: '50' },
-  { label: '100+', value: '100' },
-  { label: '500+', value: '500' },
-  { label: '1000+', value: '1000' },
-];
-
-export default function HomePage() {
-  const router = useRouter();
+export default function CryptPage() {
   const { token, hasToken } = useToken();
-
-  // Search form state
-  const [language, setLanguage] = useState('TypeScript');
-  const [minStars, setMinStars] = useState('100');
-  const [pushedBefore, setPushedBefore] = useState('2022-01-01');
-  const [analyzeInput, setAnalyzeInput] = useState('');
-
-  // Results state
-  const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<any[]>([]);
-  const [error, setError] = useState('');
-  const [searched, setSearched] = useState(false);
-
-  // Saved repos
+  const [quickRepo, setQuickRepo] = useState('');
   const [savedRepos, setSavedRepos] = useState<any[]>([]);
-  const [savingId, setSavingId] = useState<number | null>(null);
+  const [recentWorkspaces, setRecentWorkspaces] = useState<any[]>([]);
+  const [loadingSaved, setLoadingSaved] = useState(true);
 
-  const fetchSaved = useCallback(async () => {
+  const fetchData = useCallback(async () => {
+    setLoadingSaved(true);
     try {
-      const res = await fetch('/api/saved-repos');
-      const data = await res.json();
-      setSavedRepos(data.repos ?? []);
-    } catch { /* non-fatal */ }
+      const [savedRes, wsRes] = await Promise.allSettled([
+        fetch('/api/saved-repos'),
+        fetch('/api/workspaces'),
+      ]);
+      if (savedRes.status === 'fulfilled' && savedRes.value.ok) {
+        const d = await savedRes.value.json();
+        setSavedRepos((d.repos ?? []).slice(0, 6));
+      }
+      if (wsRes.status === 'fulfilled' && wsRes.value.ok) {
+        const d = await wsRes.value.json();
+        setRecentWorkspaces((d.workspaces ?? []).slice(0, 3));
+      }
+    } finally {
+      setLoadingSaved(false);
+    }
   }, []);
 
-  useEffect(() => { fetchSaved(); }, [fetchSaved]);
+  useEffect(() => { fetchData(); }, [fetchData]);
 
-  async function saveRepo(repo: any) {
-    setSavingId(repo.id);
-    try {
-      await fetch('/api/saved-repos', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ repository: repo }),
-      });
-      await fetchSaved();
-    } finally {
-      setSavingId(null);
-    }
-  }
-
-  async function unsaveRepo(id: string) {
+  async function unsave(id: string) {
     await fetch(`/api/saved-repos?id=${id}`, { method: 'DELETE' });
-    await fetchSaved();
+    setSavedRepos(r => r.filter(x => x.id !== id));
   }
 
-  function isSaved(repoFullName: string) {
-    return savedRepos.some(r => r.repository?.full_name?.toLowerCase() === repoFullName?.toLowerCase());
-  }
-
-  function getSavedId(repoFullName: string): string | undefined {
-    return savedRepos.find(r => r.repository?.full_name?.toLowerCase() === repoFullName?.toLowerCase())?.id;
-  }
-
-  async function handleSearch(e: React.FormEvent) {
+  function handleQuick(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
-    setError('');
-    setResults([]);
-    setSearched(true);
-
-    try {
-      const data: any = await searchRepositories(
-        { language: language || undefined, minStars: minStars ? Number(minStars) : undefined, pushedBefore: pushedBefore || undefined, limit: 12 },
-        token
-      );
-      setResults(data?.items ?? []);
-    } catch (err: any) {
-      setError(err.message || 'Search failed');
-    } finally {
-      setLoading(false);
+    const q = quickRepo.trim();
+    if (!q) return;
+    const ghUrl = q.match(/(?:https?:\/\/)?github\.com\/([^/\s]+\/[^/\s]+)/i);
+    const repo = ghUrl ? ghUrl[1] : q;
+    if (repo.includes('/')) {
+      const [o, r] = repo.split('/');
+      window.location.href = `/investigate/${o}/${r}`;
     }
-  }
-
-  function handleAnalyze(e: React.FormEvent) {
-    e.preventDefault();
-    let repo = analyzeInput.trim();
-
-    // Accept full GitHub URLs — extract owner/repo from them
-    // e.g. https://github.com/owner/repo  or  github.com/owner/repo
-    const githubUrlMatch = repo.match(/(?:https?:\/\/)?github\.com\/([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i);
-    if (githubUrlMatch) {
-      repo = githubUrlMatch[1];
-    }
-
-    if (!repo.includes('/')) {
-      setError('Enter a repository as owner/repo or paste a full GitHub URL');
-      return;
-    }
-
-    const [owner, name] = repo.split('/');
-    router.push(`/investigate/${owner}/${name}`);
   }
 
   return (
     <div className="flex flex-col gap-10 animate-fade-in">
-      {/* Hero */}
-      <section className="text-center pt-6 pb-2">
-        <div className="text-5xl mb-4 select-none">🔥</div>
-        <h1 className="text-3xl sm:text-4xl font-bold text-text-primary tracking-tight mb-3">
-          Give abandoned software<br />
-          <span className="bg-phoenix-rise bg-clip-text text-transparent">a second life.</span>
-        </h1>
-        <p className="text-text-secondary max-w-xl mx-auto leading-relaxed">
-          Discover abandoned open-source repositories, assess their revival potential, and generate structured revival blueprints.
-        </p>
-        {!hasToken && (
-          <p className="text-xs text-warning mt-3">
-            Set a GitHub token in the header to avoid rate limits (60 req/hr without token).{' '}
-            <Link href="/setup" className="underline hover:text-primary transition-colors">Setup guide</Link>
-          </p>
-        )}
+
+      {/* Page heading */}
+      <section className="pt-2 pb-0">
+        <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div>
+            <h1 className="font-display text-5xl text-text-primary leading-none" style={{ letterSpacing: '-0.02em' }}>
+              The Crypt
+            </h1>
+            <p className="text-text-muted text-sm mt-2 leading-relaxed" style={{ fontSize: '11px', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+              Open Source Resurrection Workbench
+            </p>
+          </div>
+          {!hasToken && (
+            <div className="bg-warning/10 border border-warning/30 rounded px-3 py-2 text-xs text-warning max-w-xs">
+              No GitHub token set.{' '}
+              <Link href="/setup" className="underline hover:text-text-primary transition-colors">
+                Complete setup
+              </Link>{' '}
+              to avoid rate limits.
+            </div>
+          )}
+        </div>
       </section>
 
-      {/* Quick analyze */}
+      {/* Quick exhume */}
       <section className="bg-surface border border-border rounded-lg p-5">
-        <h2 className="text-sm font-semibold text-text-secondary mb-3 uppercase tracking-wider">Analyze a specific repository</h2>
-        <form onSubmit={handleAnalyze} className="flex gap-2">
+        <div className="text-text-muted text-xs uppercase tracking-widest mb-3" style={{ fontSize: '10px' }}>
+          Quick Exhume
+        </div>
+        <form onSubmit={handleQuick} className="flex gap-2">
           <input
             type="text"
-            value={analyzeInput}
-            onChange={e => setAnalyzeInput(e.target.value)}
-            placeholder="owner/repo  or  https://github.com/owner/repo"
-            className="flex-1 bg-elevated border border-border rounded-lg px-3 py-2 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-primary transition-colors font-mono"
+            value={quickRepo}
+            onChange={e => setQuickRepo(e.target.value)}
+            placeholder="owner/repo or https://github.com/owner/repo"
+            className="flex-1 bg-elevated border border-border rounded px-3 py-2 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-primary transition-colors font-mono"
           />
-          <Button type="submit" disabled={!analyzeInput.trim()}>Analyze</Button>
+          <Button type="submit" disabled={!quickRepo.trim()}>Investigate</Button>
         </form>
+        <p className="text-text-muted mt-2" style={{ fontSize: '10px' }}>
+          Or{' '}
+          <Link href="/discover" className="text-primary hover:underline">
+            search the graveyard
+          </Link>{' '}
+          with natural language.
+        </p>
       </section>
 
-      {/* Discovery search */}
-      <section>
-        <h2 className="text-lg font-semibold text-text-primary mb-4">Discover abandoned repositories</h2>
-        <form onSubmit={handleSearch} className="bg-surface border border-border rounded-lg p-5 flex flex-wrap gap-4 items-end">
-          {/* Language */}
-          <div className="flex flex-col gap-1.5 min-w-[140px]">
-            <label className="text-xs text-text-secondary font-medium uppercase tracking-wider">Language</label>
-            <select
-              value={language}
-              onChange={e => setLanguage(e.target.value)}
-              className="bg-elevated border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary"
-            >
-              {LANGUAGES.map(l => <option key={l} value={l}>{l || 'Any'}</option>)}
-            </select>
+      <div className="grid gap-6 lg:grid-cols-3">
+
+        {/* Active workspaces */}
+        <section className="lg:col-span-1 bg-surface border border-border rounded-lg p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-sm text-text-primary">Resurrection Chambers</h2>
+            <Link href="/workspaces" className="text-primary text-xs hover:underline">All →</Link>
           </div>
-
-          {/* Min stars */}
-          <div className="flex flex-col gap-1.5 min-w-[110px]">
-            <label className="text-xs text-text-secondary font-medium uppercase tracking-wider">Min stars</label>
-            <select
-              value={minStars}
-              onChange={e => setMinStars(e.target.value)}
-              className="bg-elevated border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary"
-            >
-              {STAR_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </div>
-
-          {/* Pushed before */}
-          <div className="flex flex-col gap-1.5 min-w-[150px]">
-            <label className="text-xs text-text-secondary font-medium uppercase tracking-wider">Last active before</label>
-            <input
-              type="date"
-              value={pushedBefore}
-              onChange={e => setPushedBefore(e.target.value)}
-              className="bg-elevated border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary [color-scheme:dark]"
-            />
-          </div>
-
-          <Button type="submit" loading={loading} className="shrink-0">
-            Search
-          </Button>
-        </form>
-
-        {/* Error */}
-        {error && (
-          <div className="mt-4 bg-error/10 border border-error/30 rounded-lg p-3 text-sm text-error">
-            {error}
-          </div>
-        )}
-
-        {/* Loading */}
-        {loading && (
-          <div className="flex justify-center py-16">
-            <div className="flex flex-col items-center gap-3">
-              <Spinner size="lg" />
-              <p className="text-text-muted text-sm">Searching GitHub...</p>
+          {recentWorkspaces.length === 0 ? (
+            <div className="text-center py-8 text-text-muted">
+              <div className="text-3xl mb-2 opacity-30" aria-hidden>🔮</div>
+              <p className="text-xs">No active workspaces.</p>
+              <p className="text-xs mt-1">
+                Run{' '}
+                <code className="bg-elevated px-1 rounded font-mono text-text-secondary">
+                  reposoul workspace owner/repo
+                </code>
+              </p>
             </div>
-          </div>
-        )}
-
-        {/* Results */}
-        {!loading && results.length > 0 && (
-          <div className="mt-6 animate-slide-up">
-            <p className="text-sm text-text-muted mb-4">{results.length} repositories found</p>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {results.map((repo: any) => (
-                <div key={repo.id} className="flex flex-col gap-1">
-                  <RepoCard repo={repo} />
-                  <div className="flex items-center justify-between px-1">
-                    <Link href={`/investigate/${repo.full_name.split('/')[0]}/${repo.full_name.split('/')[1]}`}
-                      className="text-xs text-primary hover:underline transition-colors">
-                      Investigate →
-                    </Link>
-                    <button
-                      onClick={() => isSaved(repo.full_name) ? unsaveRepo(getSavedId(repo.full_name)!) : saveRepo(repo)}
-                      disabled={savingId === repo.id}
-                      className={`text-xs transition-colors ${isSaved(repo.full_name) ? 'text-warning hover:text-error' : 'text-text-muted hover:text-primary'}`}
-                    >
-                      {savingId === repo.id ? '…' : isSaved(repo.full_name) ? '★ Saved' : '☆ Save'}
-                    </button>
-                  </div>
+          ) : (
+            recentWorkspaces.map(ws => (
+              <Link
+                key={ws.id}
+                href={`/workspaces/${ws.id}`}
+                className="flex items-start gap-2.5 p-2.5 rounded bg-elevated border border-border hover:border-primary/30 transition-colors group"
+              >
+                <span
+                  className={`mt-0.5 h-2 w-2 rounded-full flex-shrink-0 ${
+                    ws.status === 'ready' ? 'bg-success' :
+                    ws.status === 'missing' ? 'bg-text-muted' : 'bg-error'
+                  }`}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-text-primary group-hover:text-primary transition-colors truncate">
+                    {ws.repository}
+                  </p>
+                  <p className="text-text-muted truncate font-mono" style={{ fontSize: '10px' }}>
+                    {ws.workspacePath?.split(/[\\/]/).pop()}
+                  </p>
                 </div>
+              </Link>
+            ))
+          )}
+        </section>
+
+        {/* Quick navigation */}
+        <section className="lg:col-span-2 grid grid-cols-2 gap-3 content-start">
+          {[
+            { href: '/discover',   icon: '🪦', label: 'The Graveyard',    desc: 'Search abandoned repositories' },
+            { href: '/workspaces', icon: '🔮', label: 'Workspaces',        desc: 'Manage resurrection chambers' },
+            { href: '/setup',      icon: '📜', label: 'The Ritual',        desc: 'Configure REPOSOUL' },
+            { href: '/settings',   icon: '⚙', label: 'Control Room',      desc: 'Tokens and preferences' },
+          ].map(item => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="bg-surface border border-border rounded-lg p-4 flex flex-col gap-2 hover:border-primary/30 hover:bg-elevated transition-all group"
+            >
+              <span className="text-2xl" aria-hidden>{item.icon}</span>
+              <div>
+                <p className="font-display text-sm text-text-primary group-hover:text-primary transition-colors">
+                  {item.label}
+                </p>
+                <p className="text-text-muted mt-0.5" style={{ fontSize: '11px' }}>{item.desc}</p>
+              </div>
+            </Link>
+          ))}
+        </section>
+      </div>
+
+      {/* Preserved souls */}
+      {(loadingSaved || savedRepos.length > 0) && (
+        <section>
+          <div className="flex items-center justify-between mb-5">
+            <h2 className="font-display text-xl text-text-primary">Preserved Souls</h2>
+            <span className="text-text-muted text-xs">{savedRepos.length} preserved</span>
+          </div>
+
+          {loadingSaved ? (
+            <div className="flex justify-center py-8"><Spinner /></div>
+          ) : (
+            <div className="grid gap-x-6 gap-y-14 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+              {savedRepos.map((entry: any, i: number) => (
+                <GraveyardCard
+                  key={entry.id}
+                  repo={entry.repository}
+                  index={i}
+                  isSaved
+                  onSave={() => unsave(entry.id)}
+                />
               ))}
             </div>
-          </div>
-        )}
-
-        {/* Empty */}
-        {!loading && searched && results.length === 0 && !error && (
-          <div className="text-center py-12 text-text-muted">
-            <p className="text-lg mb-1">No results</p>
-            <p className="text-sm">Try adjusting your filters.</p>
-          </div>
-        )}
-      </section>
-
-      {/* Saved repositories */}
-      {savedRepos.length > 0 && (
-        <section>
-          <h2 className="text-sm font-semibold text-text-muted uppercase tracking-wider mb-3">
-            Saved Repositories ({savedRepos.length})
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {savedRepos.map((entry: any) => (
-              <div key={entry.id} className="flex flex-col gap-1">
-                <RepoCard repo={entry.repository} />
-                <button
-                  onClick={() => unsaveRepo(entry.id)}
-                  className="text-xs text-left px-1 text-warning hover:text-error transition-colors"
-                >
-                  ★ Saved — click to remove
-                </button>
-              </div>
-            ))}
-          </div>
+          )}
         </section>
       )}
+
+      {/* Soul Guide hint */}
+      <div className="flex items-start gap-3 bg-surface border border-border/50 rounded-lg px-4 py-3">
+        <span className="text-lg animate-soul-bob shrink-0" aria-hidden>👁</span>
+        <p className="text-text-muted text-xs leading-relaxed">
+          <span className="font-display text-text-secondary text-sm block mb-0.5">Soul Guide</span>
+          {savedRepos.length === 0 && recentWorkspaces.length === 0
+            ? 'The graveyard is quiet. Search for abandoned repositories to begin the resurrection ritual.'
+            : recentWorkspaces.length > 0
+              ? 'A workspace is open. The resurrection ritual has begun.'
+              : 'You have preserved souls. Open one to investigate or generate a revival blueprint.'}
+        </p>
+      </div>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { ScoreRing } from '@/components/ui/ScoreRing';
 import { useToken } from '@/lib/token-context';
@@ -100,6 +101,17 @@ export default function BlueprintPage() {
 
   return (
     <div className="flex flex-col gap-6 animate-fade-in">
+      {/* Page heading — The Resurrection Plan */}
+      <div>
+        <div className="text-text-muted uppercase tracking-widest mb-1" style={{ fontSize: '9px' }}>
+          The Resurrection Plan
+        </div>
+        <h1 className="font-display text-4xl text-text-primary leading-none" style={{ letterSpacing: '-0.02em' }}>
+          {repo}
+        </h1>
+        <p className="text-text-muted text-xs mt-1 font-mono">{owner}</p>
+      </div>
+
       {/* Breadcrumb */}
       <nav className="text-sm text-text-muted flex items-center gap-2">
         <Link href="/" className="hover:text-primary transition-colors">Discover</Link>

@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { Header } from '@/components/Header';
+import { AppShell } from '@/components/AppShell';
 import { TokenProvider } from '@/lib/token-context';
 
 export const metadata: Metadata = {
   title: 'REPOSOUL — Give abandoned software a second life',
   description:
-    'Discover abandoned open-source repositories, assess their revival potential, and generate structured revival blueprints.',
+    'An AI-powered open-source resurrection workbench. Discover abandoned repositories, investigate their condition, generate revival blueprints, and rebuild them with Kiro IDE.',
   icons: { icon: '/favicon.svg' },
   openGraph: {
     title: 'REPOSOUL — Open Source Resurrection Workbench',
@@ -18,15 +18,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className="bg-background text-text-primary min-h-screen flex flex-col">
+      <body className="bg-background text-text-primary min-h-screen">
         <TokenProvider>
-          <Header />
-          <main className="flex-1 container mx-auto px-4 py-8 max-w-6xl">
+          <AppShell>
             {children}
-          </main>
-          <footer className="border-t border-border py-6 text-center text-text-muted text-sm">
-            REPOSOUL &mdash; Give abandoned software a second life
-          </footer>
+          </AppShell>
         </TokenProvider>
       </body>
     </html>

@@ -1,47 +1,59 @@
 {
   "name": "REPOSOUL design tokens",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "meta": {
     "product": "REPOSOUL",
     "tagline": "Give abandoned software a second life.",
     "category": "Open Source Resurrection Workbench",
     "designDirection": [
-      "Premium developer infrastructure product",
-      "Dark-first interface",
-      "Phoenix-inspired identity",
-      "Warm ember gradients",
-      "Strong contrast, minimal clutter"
+      "Haunted Developer Workbench",
+      "Dark atmospheric graveyard aesthetic",
+      "Ember and blood-red accents on near-black base",
+      "Gothic editorial display type, clean UI sans-serif",
+      "Tombstone card language for abandoned repositories"
     ]
   },
   "color": {
-    "background":      "#090909",
-    "surface":         "#111111",
-    "surfaceElevated": "#191919",
+    "background":      "#09090B",
+    "surface":         "#121216",
+    "surfaceElevated": "#1B1A20",
+    "border":          "#2A2630",
+    "borderSubtle":    "#1E1C23",
     "accentPrimary":   "#F97316",
     "accentSecondary": "#FB923C",
     "accentTertiary":  "#FCD34D",
-    "textPrimary":     "#F5F5F5",
-    "textSecondary":    "#A1A1AA",
-    "statusSuccess":   "#22C55E",
-    "statusWarning":   "#EAB308",
-    "statusError":     "#EF4444"
+    "blood":           "#991B1B",
+    "bloodLight":      "#DC2626",
+    "textPrimary":     "#E7E5E4",
+    "textSecondary":   "#A8A29E",
+    "textMuted":       "#57534E",
+    "statusSuccess":   "#65A30D",
+    "statusWarning":   "#CA8A04",
+    "statusError":     "#DC2626",
+    "tombMist":        "#a4adb2",
+    "tombMint":        "#b7ef9e",
+    "tombPumpkin":     "#f06a3a",
+    "tombBone":        "#f4ecdf",
+    "tombLilac":       "#cdbdf3",
+    "tombHaze":        "#8fa2ab"
   },
   "gradient": {
-    "phoenixRise": "linear-gradient(to top right, #F97316 0%, #FB923C 60%, #FCD34D 100%)",
-    "emberGlow":   "radial-gradient(ellipse at bottom, rgba(249,115,22,0.5) 0%, transparent 70%)"
+    "phoenixRise":  "linear-gradient(to top right, #F97316 0%, #FB923C 60%, #FCD34D 100%)",
+    "emberGlow":    "radial-gradient(ellipse at bottom, rgba(249,115,22,0.4) 0%, transparent 70%)",
+    "cryptGlow":    "radial-gradient(ellipse at top, rgba(153,27,27,0.15) 0%, transparent 60%)",
+    "graveGround":  "linear-gradient(180deg, transparent 60%, rgba(9,9,11,0.9) 100%)"
   },
   "typography": {
-    "family": "system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    "mono":   "ui-monospace, 'Cascadia Code', 'Fira Code', Menlo, Consolas, monospace",
-    "scale": { "xs": 12, "sm": 14, "base": 16, "lg": 18, "xl": 24, "display": 32 }
+    "display": "'IM Fell English', Georgia, 'Times New Roman', serif",
+    "ui":      "'Inter', system-ui, 'Segoe UI', sans-serif",
+    "mono":    "'JetBrains Mono', 'Cascadia Code', 'Fira Code', Menlo, monospace",
+    "scale":   { "xs": 11, "sm": 13, "base": 15, "lg": 17, "xl": 22, "display": 32, "hero": 48 }
   },
-  "spacing": { "unit": 4, "scale": [4, 8, 12, 16, 24, 32, 48, 64] },
-  "radius":  { "sm": 4, "md": 8, "lg": 12, "pill": 999 },
-  "browser": {
-    "title": "REPOSOUL — Give abandoned software a second life",
-    "description": "An AI-powered open-source resurrection workbench that helps developers discover abandoned repositories, investigate their technical condition, generate revival blueprints and rebuild them with Kiro IDE.",
-    "favicon": "assets/favicon.svg",
-    "ogTitle": "REPOSOUL — Open Source Resurrection Workbench",
-    "ogDescription": "Give abandoned software a second life."
+  "spacing": { "unit": 4, "scale": [4, 8, 12, 16, 20, 24, 32, 48, 64, 80] },
+  "radius":  { "sm": 3, "md": 6, "lg": 10, "xl": 16, "pill": 999 },
+  "shadow": {
+    "glow":      "0 0 20px rgba(249,115,22,0.15), 0 0 40px rgba(249,115,22,0.05)",
+    "cryptGlow": "0 0 30px rgba(153,27,27,0.2)",
+    "card":      "0 1px 3px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.4)"
   }
 }
