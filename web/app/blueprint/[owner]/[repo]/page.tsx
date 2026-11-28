@@ -279,6 +279,29 @@ export default function BlueprintPage() {
           </div>
         </Card>
       )}
+
+      {/* Next-step CTA — Blueprint → Workspace */}
+      {blueprint && (
+        <div className="bg-surface border border-border rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold text-text-primary">Ready to start the resurrection?</p>
+            <p className="text-xs text-text-muted mt-0.5">
+              Clone the repository and prepare a Kiro IDE workspace for this revival plan.
+            </p>
+            <p className="text-xs text-text-muted mt-1 font-mono">
+              reposoul workspace {owner}/{repo}
+            </p>
+          </div>
+          <div className="flex gap-2 flex-shrink-0">
+            <Link href="/workspaces">
+              <Button size="sm">View workspaces</Button>
+            </Link>
+            <Link href="/setup">
+              <Button size="sm" variant="secondary">Setup guide</Button>
+            </Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

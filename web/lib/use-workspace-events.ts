@@ -109,6 +109,8 @@ export function useWorkspaceEvents(
     const eventTypes = [
       'file_added', 'file_changed', 'file_deleted', 'file_renamed',
       'git_commit', 'git_branch_changed',
+      'task_started', 'task_progress', 'task_completed', 'task_failed',
+      'validation_started', 'validation_completed', 'validation_failed',
       'monitor_started', 'monitor_stopped', 'error',
     ];
 

@@ -57,20 +57,25 @@ export async function POST(
       runBuild:            body.runBuild            !== false,
       runTests:            body.runTests            !== false,
       runLint:             body.runLint             !== false,
-      requireApproval:     body.requireApproval     !== false,   // safe default: true
-      subprocessTimeoutMs: body.subprocessTimeoutMs ?? 60_000,
+      // Security: requireApproval is ALWAYS false here because the POST route
+      // itself is the approval gate. The client cannot bypass subprocess execution
+      // by setting requireApproval — that boolean is never read from the request body.
+      requireApproval:     false,
+      subprocessTimeoutMs: typeof body.subprocessTimeoutMs === 'number'
+        ? Math.min(body.subprocessTimeoutMs, 300_000) // hard cap: 5 min
+        : 60_000,
     });
 
     // Stamp repository name from registry
     result.repository = workspace.repository;
 
-    // Publish validation event to SSE bus
+    // Publish validation event to SSE bus with correct event type
     const allPassed = result.failed === 0;
     const event = {
       id:          require('crypto').randomUUID(),
       workspaceId: params.id,
-      type:        allPassed ? 'git_commit' : 'error',
-      detail:      `[VALIDATION] ${result.passed}/${result.checks.length} checks passed (score: ${result.score})`,
+      type:        allPassed ? 'validation_completed' : 'validation_failed',
+      detail:      `${result.passed}/${result.checks.length} checks passed (score: ${result.score})`,
       timestamp:   new Date().toISOString(),
     };
     globalEventService.push(event);

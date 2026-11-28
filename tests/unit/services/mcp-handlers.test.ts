@@ -416,7 +416,7 @@ describe('McpHandlers', () => {
       expect(result.published).toBe(true);
       expect(result.event).toHaveProperty('id');
       expect(result.event).toHaveProperty('timestamp');
-      expect(result.event.detail).toContain('[STARTED]');
+      expect(result.event.type).toBe('task_started');
       expect(result.event.detail).toContain('Fix security vulnerabilities');
     });
 
@@ -447,7 +447,7 @@ describe('McpHandlers', () => {
         workspace_id: 'ws-1', message: 'Updated 5 of 10 packages',
       });
       expect(result.published).toBe(true);
-      expect(result.event.detail).toContain('[PROGRESS]');
+      expect(result.event.type).toBe('task_progress');
       expect(result.event.detail).toContain('Updated 5 of 10 packages');
     });
 
@@ -466,7 +466,7 @@ describe('McpHandlers', () => {
         workspace_id: 'ws-1', summary: 'All deps updated to latest',
       });
       expect(result.published).toBe(true);
-      expect(result.event.detail).toContain('[COMPLETED]');
+      expect(result.event.type).toBe('task_completed');
       expect(result.event.detail).toContain('All deps updated');
     });
 
@@ -485,7 +485,7 @@ describe('McpHandlers', () => {
         workspace_id: 'ws-1', reason: 'ESLint errors block merge',
       });
       expect(result.published).toBe(true);
-      expect(result.event.detail).toContain('[FAILED]');
+      expect(result.event.type).toBe('task_failed');
       expect(result.event.detail).toContain('ESLint errors');
     });
 
@@ -495,12 +495,12 @@ describe('McpHandlers', () => {
       ).rejects.toThrow('reason');
     });
 
-    it('publishes an error-type event', async () => {
+    it('publishes a task_failed-type event', async () => {
       const { globalEventService } = await import('../../../src/services/workspace-events');
       const pushSpy = vi.spyOn(globalEventService, 'push');
       await handlers.reportTaskFailed({ workspace_id: 'ws-1', reason: 'blocked' });
       expect(pushSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'error' }),
+        expect.objectContaining({ type: 'task_failed' }),
       );
     });
   });

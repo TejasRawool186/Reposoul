@@ -441,10 +441,52 @@ export class DependencyAnalyzer {
     return version.replace(/[^0-9.]/g, '');
   }
 
+  /**
+   * Check whether a resolved package version falls within a known-vulnerable range.
+   *
+   * Supports the common npm advisory range formats:
+   *   - Exact:          "1.2.3"
+   *   - Comparison:     "< 1.2.4", ">= 2.0.0", ">= 1.0.0 < 1.2.4"
+   *   - npm semver:     ">=1.0.0 <1.2.4", "^1.0.0"
+   *   - Multiple:       "< 1.2.4 || >= 2.0.0 < 2.1.0"
+   *
+   * Returns false (not vulnerable) when:
+   *   - The version or range is empty / unparseable
+   *   - semver cannot parse the version (e.g. a pre-release with unusual metadata)
+   *
+   * This replaces the previous placeholder that always returned `true`.
+   */
   private isVersionVulnerable(version: string, vulnerableRange: string): boolean {
-    // Simplified vulnerability check
-    // In production, use proper semver range checking
-    return true; // Placeholder
+    if (!version || !vulnerableRange || vulnerableRange === '*') return false;
+
+    // Lazy-require semver — it is a transitive dependency of simple-git
+    let semver: any;
+    try {
+      semver = require('semver');
+    } catch {
+      // If semver is not resolvable, report as not-vulnerable rather than
+      // fabricating a vulnerability finding.
+      return false;
+    }
+
+    // Clean the version string (remove leading 'v', trim whitespace)
+    const cleanVersion = version.trim().replace(/^v/, '');
+    if (!semver.valid(cleanVersion)) return false;
+
+    // OSV and npm advisories use "||" to separate multiple ranges
+    const rangeSegments = vulnerableRange.split('||').map((s: string) => s.trim()).filter(Boolean);
+
+    for (const segment of rangeSegments) {
+      try {
+        if (semver.satisfies(cleanVersion, segment, { includePrerelease: true })) {
+          return true;
+        }
+      } catch {
+        // Invalid range syntax — skip this segment rather than crashing
+      }
+    }
+
+    return false;
   }
 
   private mapSeverity(severity: string): Vulnerability['severity'] {

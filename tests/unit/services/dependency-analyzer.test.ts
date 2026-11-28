@@ -129,3 +129,61 @@ describe('DependencyAnalyzer', () => {
     });
   });
 });
+
+// ─── isVersionVulnerable fix tests ────────────────────────────────────────────
+// Directly test the private method via a cast to any so we can verify
+// the stub was correctly replaced with real semver logic.
+
+import { DependencyAnalyzer } from '../../../src/services/dependency-analyzer';
+import { GitHubService } from '../../../src/services/github';
+
+describe('DependencyAnalyzer (isVersionVulnerable — private via cast)', () => {
+  let analyzer: any;
+
+  beforeEach(() => {
+    // Minimal stub for GitHubService — we only need the method accessible
+    const mockGitHub = { } as unknown as GitHubService;
+    analyzer = new DependencyAnalyzer(mockGitHub) as any;
+  });
+
+  it('returns false for a safe version outside the range', () => {
+    expect(analyzer.isVersionVulnerable('2.0.0', '< 1.5.0')).toBe(false);
+  });
+
+  it('returns true for a version within the vulnerable range', () => {
+    expect(analyzer.isVersionVulnerable('1.2.3', '< 1.5.0')).toBe(true);
+  });
+
+  it('returns true for a version matching the exact boundary', () => {
+    expect(analyzer.isVersionVulnerable('1.4.9', '>= 1.0.0 < 1.5.0')).toBe(true);
+  });
+
+  it('returns false when version equals the patched version', () => {
+    expect(analyzer.isVersionVulnerable('1.5.0', '>= 1.0.0 < 1.5.0')).toBe(false);
+  });
+
+  it('handles OR ranges correctly', () => {
+    // 2.5.0 is in the second segment
+    expect(analyzer.isVersionVulnerable('2.5.0', '< 1.0.0 || >= 2.0.0 < 3.0.0')).toBe(true);
+    // 1.5.0 is in neither segment
+    expect(analyzer.isVersionVulnerable('1.5.0', '< 1.0.0 || >= 2.0.0 < 3.0.0')).toBe(false);
+  });
+
+  it('returns false for empty range string', () => {
+    expect(analyzer.isVersionVulnerable('1.0.0', '')).toBe(false);
+  });
+
+  it('returns false for unparseable version', () => {
+    expect(analyzer.isVersionVulnerable('not-a-version', '< 2.0.0')).toBe(false);
+  });
+
+  it('returns false for wildcard range', () => {
+    expect(analyzer.isVersionVulnerable('1.0.0', '*')).toBe(false);
+  });
+
+  it('no longer returns true for all versions (the old stub behaviour)', () => {
+    // This was the bug: the old stub returned true unconditionally.
+    // A clearly safe version against a clearly non-matching range must return false.
+    expect(analyzer.isVersionVulnerable('99.0.0', '< 1.0.0')).toBe(false);
+  });
+});

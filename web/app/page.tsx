@@ -130,7 +130,8 @@ export default function HomePage() {
         </p>
         {!hasToken && (
           <p className="text-xs text-warning mt-3">
-            Set a GitHub token in the header to avoid rate limits (60 req/hr without token).
+            Set a GitHub token in the header to avoid rate limits (60 req/hr without token).{' '}
+            <Link href="/setup" className="underline hover:text-primary transition-colors">Setup guide</Link>
           </p>
         )}
       </section>
@@ -219,13 +220,19 @@ export default function HomePage() {
               {results.map((repo: any) => (
                 <div key={repo.id} className="flex flex-col gap-1">
                   <RepoCard repo={repo} />
-                  <button
-                    onClick={() => isSaved(repo.full_name) ? unsaveRepo(getSavedId(repo.full_name)!) : saveRepo(repo)}
-                    disabled={savingId === repo.id}
-                    className={`text-xs text-left px-1 transition-colors ${isSaved(repo.full_name) ? 'text-warning hover:text-error' : 'text-text-muted hover:text-primary'}`}
-                  >
-                    {savingId === repo.id ? '…' : isSaved(repo.full_name) ? '★ Saved — click to remove' : '☆ Save to shortlist'}
-                  </button>
+                  <div className="flex items-center justify-between px-1">
+                    <Link href={`/investigate/${repo.full_name.split('/')[0]}/${repo.full_name.split('/')[1]}`}
+                      className="text-xs text-primary hover:underline transition-colors">
+                      Investigate →
+                    </Link>
+                    <button
+                      onClick={() => isSaved(repo.full_name) ? unsaveRepo(getSavedId(repo.full_name)!) : saveRepo(repo)}
+                      disabled={savingId === repo.id}
+                      className={`text-xs transition-colors ${isSaved(repo.full_name) ? 'text-warning hover:text-error' : 'text-text-muted hover:text-primary'}`}
+                    >
+                      {savingId === repo.id ? '…' : isSaved(repo.full_name) ? '★ Saved' : '☆ Save'}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

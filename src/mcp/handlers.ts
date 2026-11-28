@@ -218,9 +218,9 @@ export class McpHandlers {
     const taskTitle   = this.requireString(params, 'task_title');
     const taskId      = typeof params.task_id === 'string' ? params.task_id : undefined;
 
-    const event = this.makeWorkspaceEvent(workspaceId, 'git_commit', {
+    const event = this.makeWorkspaceEvent(workspaceId, 'task_started', {
       path:   taskId,
-      detail: `[STARTED] ${taskTitle}`,
+      detail: taskTitle,
     });
     globalEventService.push(event);
 
@@ -230,17 +230,14 @@ export class McpHandlers {
     };
   }
 
-  /**
-   * report_task_progress — publish a progress update event
-   */
   async reportTaskProgress(params: Record<string, unknown>): Promise<unknown> {
     const workspaceId = this.requireString(params, 'workspace_id');
     const message     = this.requireString(params, 'message');
     const taskId      = typeof params.task_id === 'string' ? params.task_id : undefined;
 
-    const event = this.makeWorkspaceEvent(workspaceId, 'git_commit', {
+    const event = this.makeWorkspaceEvent(workspaceId, 'task_progress', {
       path:   taskId,
-      detail: `[PROGRESS] ${message}`,
+      detail: message,
     });
     globalEventService.push(event);
 
@@ -250,17 +247,14 @@ export class McpHandlers {
     };
   }
 
-  /**
-   * report_task_completed — publish a task-completed event
-   */
   async reportTaskCompleted(params: Record<string, unknown>): Promise<unknown> {
     const workspaceId = this.requireString(params, 'workspace_id');
     const summary     = this.requireString(params, 'summary');
     const taskId      = typeof params.task_id === 'string' ? params.task_id : undefined;
 
-    const event = this.makeWorkspaceEvent(workspaceId, 'git_commit', {
+    const event = this.makeWorkspaceEvent(workspaceId, 'task_completed', {
       path:   taskId,
-      detail: `[COMPLETED] ${summary}`,
+      detail: summary,
     });
     globalEventService.push(event);
 
@@ -270,17 +264,14 @@ export class McpHandlers {
     };
   }
 
-  /**
-   * report_task_failed — publish a task-failure event
-   */
   async reportTaskFailed(params: Record<string, unknown>): Promise<unknown> {
     const workspaceId = this.requireString(params, 'workspace_id');
     const reason      = this.requireString(params, 'reason');
     const taskId      = typeof params.task_id === 'string' ? params.task_id : undefined;
 
-    const event = this.makeWorkspaceEvent(workspaceId, 'error', {
+    const event = this.makeWorkspaceEvent(workspaceId, 'task_failed', {
       path:   taskId,
-      detail: `[FAILED] ${reason}`,
+      detail: reason,
     });
     globalEventService.push(event);
 
@@ -339,9 +330,13 @@ export class McpHandlers {
     const allPassed = passed === checks.length;
 
     // Publish result event
-    const event = this.makeWorkspaceEvent(workspaceId, allPassed ? 'git_commit' : 'error', {
-      detail: `[VALIDATION] ${passed}/${checks.length} checks passed (score: ${score})`,
-    });
+    const event = this.makeWorkspaceEvent(
+      workspaceId,
+      allPassed ? 'validation_completed' : 'validation_failed',
+      {
+        detail: `${passed}/${checks.length} checks passed (score: ${score})`,
+      },
+    );
     globalEventService.push(event);
 
     return {

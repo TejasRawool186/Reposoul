@@ -97,7 +97,7 @@ export default function SettingsPage() {
       <div>
         <h1 className="text-xl font-bold text-text-primary">Settings</h1>
         <p className="text-xs text-text-muted mt-0.5">
-          All credentials are stored only in your browser (sessionStorage / localStorage). They are never sent to any server except the APIs you configure.
+          GitHub tokens and the workspace directory are stored only in your browser. The Groq API key is sent to the application server per AI search request (not stored server-side, not logged). No credentials are written to disk by the web application.
         </p>
       </div>
 
@@ -202,7 +202,8 @@ export default function SettingsPage() {
       {/* About */}
       <div className="text-xs text-text-muted border-t border-border pt-4 leading-relaxed">
         <p><strong className="text-text-secondary">REPOSOUL</strong> — Open Source Resurrection Workbench</p>
-        <p className="mt-1">GitHub tokens are stored in <code className="bg-elevated px-1 rounded">sessionStorage</code> (tab-scoped). The Groq key and workspace directory are stored in <code className="bg-elevated px-1 rounded">localStorage</code> (browser-persisted). No credentials are logged or transmitted to REPOSOUL infrastructure.</p>
+        <p className="mt-1">GitHub tokens are stored in <code className="bg-elevated px-1 rounded">sessionStorage</code> (tab-scoped, cleared when the tab closes). The workspace directory preference is stored in <code className="bg-elevated px-1 rounded">localStorage</code> (browser-persisted).</p>
+        <p className="mt-1">The Groq API key is stored in <code className="bg-elevated px-1 rounded">localStorage</code> and is sent to the Next.js application server on each AI search request so the server can call the Groq API on your behalf. It is not stored server-side, is not logged, and is not shared with any third party other than Groq.</p>
       </div>
     </div>
   );

@@ -233,6 +233,23 @@ export default function InvestigatePage() {
           </div>
         </Card>
       )}
+
+      {/* Next-step CTA — connects Investigation to Blueprint */}
+      {analysis && (
+        <div className="bg-surface border border-border rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold text-text-primary">Ready to plan the revival?</p>
+            <p className="text-xs text-text-muted mt-0.5">
+              Generate a structured revival blueprint with prioritised tasks, risk assessment, and dependency upgrades.
+            </p>
+          </div>
+          <div className="flex gap-2 flex-shrink-0">
+            <Link href={`/blueprint/${owner}/${repo}`}>
+              <Button size="sm">Generate blueprint</Button>
+            </Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

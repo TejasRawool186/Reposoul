@@ -15,15 +15,52 @@ interface Props {
 }
 
 function typeLabel(type: string): string {
-  return type.replace(/_/g, ' ');
+  const labels: Record<string, string> = {
+    file_added:            'file added',
+    file_changed:          'file changed',
+    file_deleted:          'file deleted',
+    file_renamed:          'file renamed',
+    git_commit:            'git commit',
+    git_branch_changed:    'branch changed',
+    task_started:          'task started',
+    task_progress:         'task progress',
+    task_completed:        'task completed',
+    task_failed:           'task failed',
+    validation_started:    'validation started',
+    validation_completed:  'validation completed',
+    validation_failed:     'validation failed',
+    monitor_started:       'monitor started',
+    monitor_stopped:       'monitor stopped',
+    error:                 'error',
+  };
+  return labels[type] ?? type.replace(/_/g, ' ');
 }
 
 function typeColor(type: string): string {
+  if (type === 'task_started' || type === 'task_progress')  return 'text-primary';
+  if (type === 'task_completed' || type === 'validation_completed') return 'text-success';
+  if (type === 'task_failed'    || type === 'validation_failed')    return 'text-error';
+  if (type === 'validation_started')   return 'text-warning';
   if (type.startsWith('file_'))  return 'text-warning';
   if (type.startsWith('git_'))   return 'text-primary';
   if (type === 'monitor_started' || type === 'monitor_stopped') return 'text-text-muted';
   if (type === 'error')          return 'text-error';
   return 'text-text-secondary';
+}
+
+function typeIcon(type: string): string {
+  if (type === 'task_started')        return '▶';
+  if (type === 'task_progress')       return '⟳';
+  if (type === 'task_completed')      return '✓';
+  if (type === 'task_failed')         return '✗';
+  if (type === 'validation_started')  return '🔍';
+  if (type === 'validation_completed') return '✓';
+  if (type === 'validation_failed')   return '✗';
+  if (type === 'git_commit')          return '⬦';
+  if (type === 'git_branch_changed')  return '⌥';
+  if (type.startsWith('file_'))       return '📄';
+  if (type === 'error')               return '!';
+  return '·';
 }
 
 function relTime(iso: string): string {
@@ -59,8 +96,7 @@ export function TasksTab({ events }: Props) {
                 {e.path ?? e.detail ?? '—'}
               </span>
               <span className="text-xs text-text-muted flex-shrink-0">{relTime(e.timestamp)}</span>
-            </div>
-          ))}
+            </div>          ))}
         </div>
       )}
     </div>
