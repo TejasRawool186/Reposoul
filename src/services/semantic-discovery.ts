@@ -120,10 +120,10 @@ export class SemanticDiscoveryService {
       totalCandidates: candidates.length,
       executionTimeMs: Date.now() - start,
       timestamp: new Date().toISOString(),
+      // Query understanding uses Groq (openai/gpt-oss-20b) when key is set.
+      // Embeddings always use deterministic-bow-256 — Groq removed embedding support.
       aiProvider: this.queryService.isAvailable ? 'groq' : 'fallback',
-      embeddingModel: this.embeddingService.isAvailable
-        ? 'nomic-embed-text-v1_5'
-        : 'deterministic-bow-256',
+      embeddingModel: 'deterministic-bow-256',
     };
   }
 

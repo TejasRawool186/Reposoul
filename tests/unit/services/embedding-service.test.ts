@@ -30,12 +30,12 @@ describe('EmbeddingService', () => {
   // ─── isAvailable ───────────────────────────────────────────────────────────
 
   describe('isAvailable', () => {
-    it('returns false without an API key', () => {
+    it('returns true even without an API key — deterministic fallback always available', () => {
       const service = new EmbeddingService();
-      expect(service.isAvailable).toBe(false);
+      expect(service.isAvailable).toBe(true);
     });
 
-    it('returns true with an API key', () => {
+    it('returns true with an API key (key used by query-understanding, not embeddings)', () => {
       const service = new EmbeddingService({ groqApiKey: 'test-key' });
       expect(service.isAvailable).toBe(true);
     });
@@ -148,47 +148,42 @@ describe('EmbeddingService', () => {
     });
   });
 
-  // ─── Groq path ─────────────────────────────────────────────────────────────
+  // ─── Groq embedding path (removed — Groq dropped embedding support Nov 2026) ─
 
-  describe('Groq embedding path', () => {
-    it('returns Groq vector when API succeeds', async () => {
+  describe('Groq embedding path — now deterministic only', () => {
+    it('always uses deterministic-bow-256 even when API key is set', async () => {
+      // Groq removed nomic-embed-text-v1_5 from their catalog.
+      // The service no longer calls Groq for embeddings regardless of key.
       const service = new EmbeddingService({ groqApiKey: 'test-key' });
-      const groqVector = Array.from({ length: 8 }, (_, i) => i + 1);
-      mockCreate.mockResolvedValueOnce({
-        data: [{ embedding: groqVector }],
-      });
-
-      const result = await service.embed('some text');
-      expect(result.vector).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-      expect(result.model).toBe('nomic-embed-text-v1_5');
-      expect(result.dimensions).toBe(8);
-    });
-
-    it('handles string-typed embedding elements from Groq SDK', async () => {
-      const service = new EmbeddingService({ groqApiKey: 'test-key' });
-      mockCreate.mockResolvedValueOnce({
-        data: [{ embedding: ['1.5', '2.5', '3.5'] }],
-      });
-
-      const result = await service.embed('text');
-      expect(result.vector).toEqual([1.5, 2.5, 3.5]);
-    });
-
-    it('falls back to deterministic when Groq fails', async () => {
-      const service = new EmbeddingService({ groqApiKey: 'test-key' });
-      mockCreate.mockRejectedValueOnce(new Error('API down'));
-
       const result = await service.embed('some text');
       expect(result.model).toBe('deterministic-bow-256');
       expect(result.dimensions).toBe(256);
+      // groq-sdk mockCreate should NOT have been called
+      expect(mockCreate).not.toHaveBeenCalled();
     });
 
-    it('falls back when Groq returns an empty embedding', async () => {
-      const service = new EmbeddingService({ groqApiKey: 'test-key' });
-      mockCreate.mockResolvedValueOnce({ data: [{ embedding: [] }] });
+    it('returns 256-dim vector regardless of key presence', async () => {
+      const withKey    = new EmbeddingService({ groqApiKey: 'key' });
+      const withoutKey = new EmbeddingService();
+      const r1 = await withKey.embed('test text');
+      const r2 = await withoutKey.embed('test text');
+      expect(r1.vector).toEqual(r2.vector);
+      expect(r1.dimensions).toBe(256);
+    });
 
-      const result = await service.embed('some text');
-      expect(result.model).toBe('deterministic-bow-256');
+    it('two different services produce the same vector for the same input (deterministic)', async () => {
+      const a = new EmbeddingService({ groqApiKey: 'key-a' });
+      const b = new EmbeddingService({ groqApiKey: 'key-b' });
+      const ra = await a.embed('abandoned python library');
+      const rb = await b.embed('abandoned python library');
+      expect(ra.vector).toEqual(rb.vector);
+    });
+
+    it('groq SDK is never called for embeddings', async () => {
+      const service = new EmbeddingService({ groqApiKey: 'test-key' });
+      await service.embed('call me maybe');
+      await service.embed('another text');
+      expect(mockCreate).not.toHaveBeenCalled();
     });
   });
 

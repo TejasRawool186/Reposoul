@@ -58,7 +58,9 @@ export class QueryUnderstandingService {
 
   constructor(config: AIProviderConfig = {}) {
     this.apiKey = config.groqApiKey ?? process.env.GROQ_API_KEY;
-    this.model = config.groqModel ?? 'llama-3.3-70b-versatile';
+    // Use openai/gpt-oss-20b — fast, free-tier model on Groq as of November 2026
+    // llama-3.3-70b-versatile was moved to Enterprise-only on Aug 16, 2026
+    this.model = config.groqModel ?? 'openai/gpt-oss-20b';
   }
 
   /**
@@ -97,18 +99,44 @@ export class QueryUnderstandingService {
     const { Groq } = await import('groq-sdk');
     const client = new Groq({ apiKey: this.apiKey });
 
-    const response = await client.chat.completions.create({
-      model: this.model,
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: `Query: "${query}"` },
-      ],
-      temperature: 0.1, // low temperature for consistent structured output
-      max_tokens: 512,
-      response_format: { type: 'json_object' },
-    });
+    let content: string | null | undefined;
 
-    const content = response.choices[0]?.message?.content;
+    try {
+      const response = await client.chat.completions.create({
+        model: this.model,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: `Query: "${query}"` },
+        ],
+        temperature: 0.1,
+        max_tokens: 512,
+        response_format: { type: 'json_object' },
+      });
+      content = response.choices[0]?.message?.content;
+    } catch (primaryErr) {
+      // If the primary model fails, try the alternate free-tier model
+      const alternate = this.model === 'openai/gpt-oss-20b'
+        ? 'openai/gpt-oss-120b'
+        : 'openai/gpt-oss-20b';
+      console.warn(`[QueryUnderstanding] ${this.model} failed, trying ${alternate}:`,
+        primaryErr instanceof Error ? primaryErr.message : primaryErr);
+      try {
+        const response = await client.chat.completions.create({
+          model: alternate,
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'user', content: `Query: "${query}"` },
+          ],
+          temperature: 0.1,
+          max_tokens: 512,
+          response_format: { type: 'json_object' },
+        });
+        content = response.choices[0]?.message?.content;
+      } catch (altErr) {
+        throw new Error(`Both ${this.model} and ${alternate} failed: ${altErr instanceof Error ? altErr.message : altErr}`);
+      }
+    }
+
     if (!content) throw new Error('Empty response from Groq');
 
     let raw: unknown;

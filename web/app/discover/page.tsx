@@ -132,7 +132,10 @@ export default function GraveyardPage() {
             <div className="flex items-center gap-2">
               <span className={`h-1.5 w-1.5 rounded-full ${groqAvailable ? 'bg-primary animate-pulse' : 'bg-text-muted'}`} />
               <span className="text-text-muted" style={{ fontSize: '10px' }}>
-                {groqAvailable ? 'AI semantic search active' : 'Deterministic fallback — add Groq key in Settings for AI search'}
+                {groqAvailable
+                ? 'Groq AI query understanding active (openai/gpt-oss-20b) · Deterministic embeddings'
+                : 'No Groq key — deterministic fallback active · Add Groq key in Settings for AI query understanding'
+              }
               </span>
             </div>
             <Button type="submit" loading={loading} disabled={!query.trim()}>
@@ -197,9 +200,13 @@ export default function GraveyardPage() {
           {meta.aiProvider && (
             <span className={`flex items-center gap-1.5 ${meta.aiProvider === 'groq' ? 'text-primary' : 'text-text-muted'}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${meta.aiProvider === 'groq' ? 'bg-primary' : 'bg-text-muted'}`} />
-              {meta.aiProvider === 'groq' ? 'Groq AI active' : 'Deterministic fallback'}
+              {meta.aiProvider === 'groq' ? 'Groq AI query understanding' : 'Deterministic fallback'}
             </span>
           )}
+          <span className="flex items-center gap-1.5 text-text-muted">
+            <span className="h-1.5 w-1.5 rounded-full bg-text-muted" />
+            Deterministic embeddings
+          </span>
           {meta.intent?.languages?.length > 0 && (
             <span className="bg-elevated border border-border rounded-pill px-2 py-0.5">
               {meta.intent.languages.join(', ')}

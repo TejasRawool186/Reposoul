@@ -167,17 +167,17 @@ export default function SettingsPage() {
 
       {/* Groq API Key */}
       <Section title="Groq API Key"
-        description="Powers AI semantic search and query understanding. Without a key, REPOSOUL falls back to deterministic search. Stored in localStorage — persists across sessions.">
+        description="Powers AI query understanding for natural language search. The Groq key enables the openai/gpt-oss-20b model to interpret your search queries. Text embeddings always use the built-in deterministic fallback — Groq removed embedding support in 2026. Stored in localStorage.">
         <Field label="Current status">
           <div className="flex items-center gap-2">
             <span className={`h-2 w-2 rounded-full ${groqKey ? 'bg-success' : 'bg-text-muted'}`} />
             <span className="text-sm text-text-primary">
-              {groqKey ? 'Groq key is set (value hidden)' : 'No key set — using fallback mode'}
+              {groqKey ? 'Groq key is set — AI query understanding active (openai/gpt-oss-20b)' : 'No key set — deterministic fallback active for all AI features'}
             </span>
           </div>
         </Field>
         <Field label="New key"
-          hint="Get a free key at console.groq.com. Used only for /discover AI search and query understanding.">
+          hint="Get a free key at console.groq.com. Used for query understanding only — embeddings always use the built-in deterministic model.">
           <div className="flex gap-2">
             <input
               type="password"

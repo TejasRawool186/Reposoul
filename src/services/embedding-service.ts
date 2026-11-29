@@ -11,17 +11,19 @@ import { EmbeddingResult, AIProviderConfig, GitHubRepository } from '../types';
  */
 export class EmbeddingService {
   private readonly apiKey: string | undefined;
-  private readonly model: string;
   private readonly cache = new Map<string, EmbeddingResult>();
 
   constructor(config: AIProviderConfig = {}) {
     this.apiKey = config.groqApiKey ?? process.env.GROQ_API_KEY;
-    // Groq currently supports nomic-embed-text-v1_5 for embeddings
-    this.model = config.embeddingModel ?? 'nomic-embed-text-v1_5';
+    // NOTE: Groq removed embedding endpoint support (nomic-embed-text-v1_5 is no
+    // longer available on any Groq plan as of November 2026). The embedding path
+    // always uses the deterministic 256-dim BOW fallback. The apiKey is kept for
+    // the query-understanding service which still uses Groq for chat completions.
   }
 
   get isAvailable(): boolean {
-    return Boolean(this.apiKey);
+    // Embeddings always available via deterministic fallback
+    return true;
   }
 
   /**
@@ -35,18 +37,9 @@ export class EmbeddingService {
       return this.cache.get(key)!;
     }
 
-    let result: EmbeddingResult;
-
-    if (this.isAvailable) {
-      try {
-        result = await this.embedWithGroq(text);
-      } catch (err) {
-        console.warn('[EmbeddingService] Groq embedding failed, using fallback:', err instanceof Error ? err.message : err);
-        result = this.deterministicEmbed(text);
-      }
-    } else {
-      result = this.deterministicEmbed(text);
-    }
+    // Groq removed embedding support (nomic-embed-text-v1_5 no longer available).
+    // Use deterministic BOW fallback which is fast, offline, and consistent.
+    const result = this.deterministicEmbed(text);
 
     this.cache.set(key, result);
     return result;
@@ -80,35 +73,6 @@ export class EmbeddingService {
   /** Clear the in-memory cache (useful between searches). */
   clearCache(): void {
     this.cache.clear();
-  }
-
-  // ─── Groq embedding ────────────────────────────────────────────────────────
-
-  private async embedWithGroq(text: string): Promise<EmbeddingResult> {
-    const { Groq } = await import('groq-sdk');
-    const client = new Groq({ apiKey: this.apiKey });
-
-    const response = await client.embeddings.create({
-      model: this.model,
-      input: text.slice(0, 2048), // model context limit
-    });
-
-    const rawVector = response.data[0]?.embedding;
-    if (!rawVector || rawVector.length === 0) {
-      throw new Error('Empty embedding returned from Groq');
-    }
-    // Groq SDK types embedding as number[] | string — cast array elements to number[]
-    const embeddingArray: number[] = Array.isArray(rawVector)
-      ? (rawVector as Array<number | string>).map(v => typeof v === 'number' ? v : parseFloat(v as string))
-      : JSON.parse(rawVector as string) as number[];
-    const vector = embeddingArray;
-
-    return {
-      vector,
-      model: this.model,
-      dimensions: vector.length,
-      inputText: text,
-    };
   }
 
   // ─── Deterministic fallback ─────────────────────────────────────────────────
