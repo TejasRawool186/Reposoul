@@ -246,6 +246,24 @@
   }
 }
 
+/* ── Skip to main content (accessibility) ─────────────────────────────────── */
+.skip-to-main {
+  position: absolute;
+  top: -100%;
+  left: 1rem;
+  z-index: 999;
+  background: var(--primary);
+  color: #09090B;
+  padding: 0.5rem 1rem;
+  border-radius: 0 0 6px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: top 0.15s;
+}
+.skip-to-main:focus {
+  top: 0;
+}
+
 /* ── Reduced motion ────────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

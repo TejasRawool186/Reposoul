@@ -19,6 +19,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className="dark">
       <body className="bg-background text-text-primary min-h-screen">
+        {/* Skip to main content — keyboard accessibility */}
+        <a href="#main-content" className="skip-to-main">
+          Skip to main content
+        </a>
         <TokenProvider>
           <AppShell>
             {children}

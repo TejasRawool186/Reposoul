@@ -33,8 +33,8 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       className={`flex flex-col shrink-0 border-r border-border bg-surface transition-all duration-300 ${
         collapsed ? 'w-14' : 'w-56'
       }`}
-      style={{ minHeight: '100vh' }}
-      aria-label="Main navigation"
+      style={{ minHeight: '100vh', position: 'sticky', top: 0, maxHeight: '100vh', overflowY: 'auto' }}
+      aria-label="Primary navigation"
     >
       {/* Brand */}
       <div className={`flex items-center gap-2.5 px-3 py-4 border-b border-border ${collapsed ? 'justify-center' : ''}`}>

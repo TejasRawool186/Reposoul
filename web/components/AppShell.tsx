@@ -51,7 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar />
-        <main className="flex-1 px-5 py-5 w-full max-w-6xl mx-auto">
+        <main id="main-content" className="flex-1 px-4 sm:px-5 py-5 w-full max-w-6xl mx-auto">
           {children}
         </main>
         <footer className="border-t border-border py-4 text-center text-text-muted" style={{ fontSize: '10px', letterSpacing: '0.1em' }}>
