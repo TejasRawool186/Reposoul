@@ -12,19 +12,19 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { href: '/',          icon: '⚰',  label: 'The Crypt',            sub: 'Overview' },
-  { href: '/discover',  icon: '🪦',  label: 'The Graveyard',        sub: 'Discover' },
-  { href: '/saved',     icon: '👻',  label: 'Preserved Souls',      sub: 'Saved Repositories' },
-  { href: '/workspaces',icon: '🔮',  label: 'Resurrection Chamber', sub: 'Workspaces' },
-  { href: '/setup',     icon: '📜',  label: 'The Ritual',           sub: 'Setup' },
-  { href: '/settings',  icon: '⚙',  label: 'Control Room',         sub: 'Settings' },
+  { href: '/dashboard',  icon: '⚰',  label: 'The Crypt',            sub: 'Overview' },
+  { href: '/discover',   icon: '🪦',  label: 'The Graveyard',        sub: 'Discover' },
+  { href: '/saved',      icon: '👻',  label: 'Preserved Souls',      sub: 'Saved Repositories' },
+  { href: '/workspaces', icon: '🔮',  label: 'Resurrection Chamber', sub: 'Workspaces' },
+  { href: '/setup',      icon: '📜',  label: 'The Ritual',           sub: 'Setup' },
+  { href: '/settings',   icon: '⚙',  label: 'Control Room',         sub: 'Settings' },
 ];
 
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const pathname = usePathname();
 
   function isActive(href: string) {
-    if (href === '/') return pathname === '/';
+    if (href === '/dashboard') return pathname === '/dashboard';
     return pathname.startsWith(href);
   }
 

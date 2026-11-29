@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const NAV = [
-  { href: '/',           icon: '⚰', label: 'The Crypt',            sub: 'Overview' },
+  { href: '/dashboard',  icon: '⚰', label: 'The Crypt',            sub: 'Overview' },
   { href: '/discover',   icon: '🪦', label: 'The Graveyard',        sub: 'Discover' },
   { href: '/saved',      icon: '👻', label: 'Preserved Souls',      sub: 'Saved Repositories' },
   { href: '/workspaces', icon: '🔮', label: 'Resurrection Chamber', sub: 'Workspaces' },
@@ -30,7 +30,7 @@ export function MobileNav() {
   }, [open]);
 
   function isActive(href: string) {
-    if (href === '/') return pathname === '/';
+    if (href === '/dashboard') return pathname === '/dashboard';
     return pathname.startsWith(href);
   }
 
