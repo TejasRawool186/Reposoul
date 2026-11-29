@@ -96,9 +96,8 @@ export default function LandingPage() {
 
       {/* ═══════════ HERO ═══════════ */}
       <section className="relative pt-36 pb-24 px-6 text-center">
-        {/* Floating ghosts */}
         <GhostSVG className="absolute left-[8%] top-40 animate-float opacity-30 hidden md:block" size={70} />
-        <GhostSVG className="absolute right-[10%] top-56 animate-float opacity-20 hidden md:block" size={50} style={{ animationDelay: '2s' } as any} />
+        <GhostSVG className="absolute right-[10%] top-56 animate-float opacity-20 hidden md:block" size={50} />
         <GhostSVG className="absolute right-[18%] top-36 animate-float opacity-15 hidden lg:block" size={90} />
 
         <div style={{ '--i': 0 } as React.CSSProperties} className="plot">

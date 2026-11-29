@@ -1,3 +1,4 @@
+import { ClerkProvider } from '@clerk/nextjs';
 import type { Metadata } from 'next';
 import './globals.css';
 import { AppShell } from '@/components/AppShell';
@@ -19,15 +20,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className="dark">
       <body className="bg-background text-text-primary min-h-screen">
-        {/* Skip to main content — keyboard accessibility */}
-        <a href="#main-content" className="skip-to-main">
+        <ClerkProvider afterSignOutUrl="/">
+          {/* Skip to main content — keyboard accessibility */}
+          <a href="#main-content" className="skip-to-main">
           Skip to main content
-        </a>
-        <TokenProvider>
+          </a>
+          <TokenProvider>
           <AppShell>
-            {children}
+          {children}
           </AppShell>
-        </TokenProvider>
+          </TokenProvider>
+        </ClerkProvider>
       </body>
     </html>
   );

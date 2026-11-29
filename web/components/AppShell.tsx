@@ -11,8 +11,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
 
-  // Root landing page renders full-screen without the app shell chrome
-  const isLanding = pathname === '/' || pathname?.startsWith('/landing');
+  // Root landing page and auth pages render full-screen without the app shell chrome
+  const isLanding = pathname === '/' || pathname?.startsWith('/landing') || pathname?.startsWith('/sign-in') || pathname?.startsWith('/sign-up');
 
   useEffect(() => {
     setMounted(true);
