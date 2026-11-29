@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { AtmosphereLayer } from './AtmosphereLayer';
@@ -8,6 +9,10 @@ import { AtmosphereLayer } from './AtmosphereLayer';
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const pathname = usePathname();
+
+  // Landing page renders full-screen without the app shell chrome
+  const isLanding = pathname?.startsWith('/landing');
 
   useEffect(() => {
     setMounted(true);
@@ -23,14 +28,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   }
 
+  // Landing page: render bare — no sidebar, no topbar, no footer
+  if (isLanding) {
+    return <>{children}</>;
+  }
+
   if (!mounted) {
-    // SSR: render without sidebar state to avoid hydration mismatch
     return (
       <div className="flex min-h-screen">
         <div className="w-56 shrink-0 bg-surface border-r border-border" />
         <div className="flex-1 flex flex-col min-w-0">
           <div className="h-12 border-b border-border bg-background/98" />
-          <main className="flex-1 px-6 py-6 max-w-6xl w-full mx-auto">
+          <main id="main-content" className="flex-1 px-4 sm:px-5 py-5 max-w-6xl w-full mx-auto">
             {children}
           </main>
         </div>
