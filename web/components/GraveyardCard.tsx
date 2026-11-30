@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { Star, GitFork, Bookmark, ArrowRight } from 'lucide-react';
 import { formatCompactNumber, formatTimeAgo } from '@/lib/format';
 import { triggerHaptic } from '@/lib/haptics';
+import { causeOfDeath, type GraveyardRepo } from '@/lib/graveyard';
+
+export type { GraveyardRepo };
 
 /** Tombstone color palette — adapted from github-graveyard reference (MIT, lassiecoder) */
 const STONE_COLORS = [
@@ -45,41 +48,6 @@ const STONE_TEXT = [
 
 type StoneShape = 'round' | 'gothic' | 'slab';
 const SHAPES: StoneShape[] = ['gothic', 'round', 'slab', 'gothic', 'round', 'slab'];
-
-/** Deterministic "cause of death" from repository data — same repo, same cause */
-function causeOfDeath(name: string, pushedAt: string, openIssues: number, archived: boolean): string {
-  const days = Math.floor((Date.now() - new Date(pushedAt).getTime()) / 86_400_000);
-  const h = name.split('').reduce((acc, c) => ((acc << 5) - acc + c.charCodeAt(0)) | 0, 0);
-  if (archived) return 'Formally archived by its creator';
-  if (name.match(/v\d+$|v2|v3|-next|-rewrite|-new/i)) return 'Replaced by its own sequel';
-  if (name.match(/todo|test|demo|example|sample|try|poc/i)) return 'Proof of concept, never productionised';
-  if (name.match(/learn|tutorial|practice|study|course|lesson/i)) return 'Learning exercise, left after the lesson';
-  if (name.match(/bot|scraper|crawler|hack|util/i) && days > 365) return 'Automation script left silent in memory';
-  if (openIssues > 100) return 'Buried under unresolved issues';
-  if (days > 1460) return `Silent for ${Math.round(days / 365)} years`;
-  if (days > 730) return 'Maintainer moved on without a word';
-  const reasons = [
-    'Dependencies outgrew the project',
-    'The developer moved to a newer stack',
-    'Real life intervened at a critical commit',
-    'Shipped once, never updated again',
-    'Open issues outnumbered contributors',
-    'Refactor started, never finished',
-  ];
-  return reasons[Math.abs(h) % reasons.length];
-}
-
-export interface GraveyardRepo {
-  full_name: string;
-  description: string | null;
-  language: string | null;
-  stargazers_count: number;
-  forks_count: number;
-  pushed_at: string;
-  archived: boolean;
-  open_issues_count?: number;
-  license: { name: string } | null;
-}
 
 interface GraveyardCardProps {
   repo: GraveyardRepo;
