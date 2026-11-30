@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import os from 'os';
+import { isVercelServerless, localAgentUnavailableResponse } from '@/lib/runtime';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 const execFileAsync = promisify(execFile);
 
@@ -27,10 +31,13 @@ async function runVersion(cmd: string, args: string[]): Promise<string | null> {
 /**
  * GET /api/setup/check
  *
- * Returns a snapshot of the environment required to run REPOSOUL.
- * All checks are read-only. No files are modified.
+ * Returns a snapshot of the local environment required to run the REPOSOUL Local Agent.
  */
 export async function GET(_req: NextRequest) {
+  if (isVercelServerless()) {
+    return localAgentUnavailableResponse('Local environment inspection (Node, Git, Kiro IDE)');
+  }
+
   const [
     nodePath, gitPath, kiroPath, codePath,
     nodeVersion, gitVersion,
@@ -43,7 +50,6 @@ export async function GET(_req: NextRequest) {
     runVersion('git', ['--version']),
   ]);
 
-  // Parse Node version
   const nodeVersionNum = nodeVersion?.match(/v?(\d+)/)?.[1];
   const nodeMajor      = nodeVersionNum ? parseInt(nodeVersionNum, 10) : 0;
 

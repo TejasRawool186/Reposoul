@@ -1,17 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createRequire } from 'module';
-import path from 'path';
+import { getReposoulHunter } from '@/lib/reposoul-server';
 
-function getRequire() {
-  const distDir = path.resolve(process.cwd(), '..', 'dist');
-  return createRequire(path.join(distDir, '__placeholder__.js'));
-}
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/validate?repo=owner/repo
  *
- * Run REPOSOUL's revival validation checks against a repository.
- * Returns scored check results matching the CLI `reposoul validate` output.
+ * Run REPOSOUL's remote revival validation checks against GitHub metadata.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -23,17 +19,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'repo query param is required' }, { status: 400 });
     }
 
-    const req2 = getRequire();
-    const { ReposoulHunter } = req2('./reposoul') as any;
-
-    const auth = token
-      ? token.startsWith('gho_') || token.length > 100
-        ? { oauthToken: token, tokenType: 'oauth' }
-        : { token, tokenType: 'pat' }
-      : {};
-
-    const reposoul  = new ReposoulHunter(auth);
-    const analysis  = await reposoul.analyzeRepository(repo);
+    const reposoul = getReposoulHunter(token);
+    const analysis = await reposoul.analyzeRepository(repo);
 
     const checks = [
       {
@@ -46,7 +33,7 @@ export async function GET(req: NextRequest) {
         name: 'Revival potential above 30%',
         pass: analysis.revivalPotential >= 30,
         severity: 'high' as const,
-        detail: `Revival potential: ${analysis.revivalPotential}%`,
+        detail: `Revival potential: ${Math.round(analysis.revivalPotential)}%`,
       },
       {
         name: 'At least 10 stars',

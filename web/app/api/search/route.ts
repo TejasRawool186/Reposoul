@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getGitHubService } from '@/lib/reposoul-server';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 export async function POST(req: NextRequest) {
   try {
     const token = req.headers.get('x-github-token') ?? '';
@@ -9,9 +12,9 @@ export async function POST(req: NextRequest) {
     const github = getGitHubService(token);
 
     const filters = {
-      language:     body.language    || undefined,
-      minStars:     body.minStars    ? Number(body.minStars)  : undefined,
-      maxStars:     body.maxStars    ? Number(body.maxStars)  : undefined,
+      language:     body.language     || undefined,
+      minStars:     body.minStars     ? Number(body.minStars) : undefined,
+      maxStars:     body.maxStars     ? Number(body.maxStars) : undefined,
       pushedBefore: body.pushedBefore || undefined,
     };
 

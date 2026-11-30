@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createRequire } from 'module';
-import path from 'path';
+import { getDistModule } from '@/lib/reposoul-server';
+import { isVercelServerless, localAgentUnavailableResponse } from '@/lib/runtime';
 
-function getRequire() {
-  const distDir = path.resolve(process.cwd(), '..', 'dist');
-  return createRequire(path.join(distDir, '__placeholder__.js'));
-}
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (isVercelServerless()) {
+    return localAgentUnavailableResponse('Local file watcher control');
+  }
   const { id } = await params;
   try {
     const body   = await req.json();
@@ -18,10 +19,9 @@ export async function POST(
     if (action !== 'start' && action !== 'stop') {
       return NextResponse.json({ error: 'action must be "start" or "stop"' }, { status: 400 });
     }
-    const req2 = getRequire();
-    const { WorkspaceRegistry }       = req2('./services/workspace-registry') as any;
-    const { WorkspaceMonitorService } = req2('./services/workspace-monitor') as any;
-    const { globalEventService }      = req2('./services/workspace-events') as any;
+    const { WorkspaceRegistry }       = getDistModule('./services/workspace-registry');
+    const { WorkspaceMonitorService } = getDistModule('./services/workspace-monitor');
+    const { globalEventService }      = getDistModule('./services/workspace-events');
     const registry  = new WorkspaceRegistry();
     const workspace = registry.get(id);
     if (!workspace) {
@@ -48,11 +48,13 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (isVercelServerless()) {
+    return localAgentUnavailableResponse('Local file watcher status');
+  }
   const { id } = await params;
   try {
-    const req2 = getRequire();
-    const { WorkspaceRegistry }  = req2('./services/workspace-registry') as any;
-    const { globalEventService } = req2('./services/workspace-events') as any;
+    const { WorkspaceRegistry }  = getDistModule('./services/workspace-registry');
+    const { globalEventService } = getDistModule('./services/workspace-events');
     const registry  = new WorkspaceRegistry();
     const workspace = registry.get(id);
     if (!workspace) {

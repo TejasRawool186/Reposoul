@@ -1,23 +1,24 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { createRequire } from 'module';
-import path from 'path';
+import { getDistModule } from '@/lib/reposoul-server';
+import { isVercelServerless, localAgentUnavailableResponse } from '@/lib/runtime';
 
-function getRequire() {
-  const distDir = path.resolve(process.cwd(), '..', 'dist');
-  return createRequire(path.join(distDir, '__placeholder__.js'));
-}
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (isVercelServerless()) {
+    return localAgentUnavailableResponse('Local workspace build/test/lint validation');
+  }
   const { id } = await params;
   try {
     const body = await req.json().catch(() => ({}));
-    const req2 = getRequire();
-    const { WorkspaceRegistry }  = req2('./services/workspace-registry') as any;
-    const { ValidationService }  = req2('./services/validation-service') as any;
-    const { globalEventService } = req2('./services/workspace-events') as any;
+    const { WorkspaceRegistry }  = getDistModule('./services/workspace-registry');
+    const { ValidationService }  = getDistModule('./services/validation-service');
+    const { globalEventService } = getDistModule('./services/workspace-events');
     const registry  = new WorkspaceRegistry();
     const workspace = registry.get(id);
     if (!workspace) {
@@ -26,9 +27,9 @@ export async function POST(
     registry.touch(id);
     const validator = new ValidationService(id, workspace.workspacePath);
     const result = await validator.run({
-      runBuild:            body.runBuild  !== false,
-      runTests:            body.runTests  !== false,
-      runLint:             body.runLint   !== false,
+      runBuild:            body.runBuild !== false,
+      runTests:            body.runTests !== false,
+      runLint:             body.runLint  !== false,
       requireApproval:     false,
       subprocessTimeoutMs: typeof body.subprocessTimeoutMs === 'number'
         ? Math.min(body.subprocessTimeoutMs, 300_000) : 60_000,
@@ -36,7 +37,8 @@ export async function POST(
     result.repository = workspace.repository;
     const allPassed = result.failed === 0;
     globalEventService.push({
-      id: require('crypto').randomUUID(), workspaceId: id,
+      id: crypto.randomUUID(),
+      workspaceId: id,
       type: allPassed ? 'validation_completed' : 'validation_failed',
       detail: `${result.passed}/${result.checks.length} checks passed (score: ${result.score})`,
       timestamp: new Date().toISOString(),
@@ -52,11 +54,13 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (isVercelServerless()) {
+    return localAgentUnavailableResponse('Local workspace structural validation');
+  }
   const { id } = await params;
   try {
-    const req2 = getRequire();
-    const { WorkspaceRegistry } = req2('./services/workspace-registry') as any;
-    const { ValidationService } = req2('./services/validation-service') as any;
+    const { WorkspaceRegistry } = getDistModule('./services/workspace-registry');
+    const { ValidationService } = getDistModule('./services/validation-service');
     const registry  = new WorkspaceRegistry();
     const workspace = registry.get(id);
     if (!workspace) {

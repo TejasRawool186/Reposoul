@@ -2,11 +2,18 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, '..');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Keep axios and dotenv server-side only — never bundled to the browser
-  serverExternalPackages: ['axios', 'dotenv'],
+  // Keep Node/local-agent packages strictly server-side — never bundled to browser
+  serverExternalPackages: ['axios', 'dotenv', 'simple-git', 'chokidar', 'groq-sdk'],
+
+  // Trace compiled ../dist and ../data artifacts when deploying web/ on Vercel
+  outputFileTracingRoot: repoRoot,
+  outputFileTracingIncludes: {
+    '/api/**': ['../dist/**/*', '../data/**/*'],
+  },
 
   // Turbopack absolute workspace root
   turbopack: {

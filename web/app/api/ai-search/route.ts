@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createRequire } from 'module';
-import path from 'path';
+import { buildGitHubAuth, getDistModule } from '@/lib/reposoul-server';
 
-function getRequire() {
-  const distDir = path.resolve(process.cwd(), '..', 'dist');
-  return createRequire(path.join(distDir, '__placeholder__.js'));
-}
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,21 +16,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'query is required' }, { status: 400 });
     }
 
-    const req2 = getRequire();
+    const { GitHubService }            = getDistModule('./services/github');
+    const { RepositoryAnalyzer }       = getDistModule('./services/analyzer');
+    const { SemanticDiscoveryService } = getDistModule('./services/semantic-discovery');
 
-    // Load services from dist
-    const { GitHubService } = req2('./services/github') as any;
-    const { RepositoryAnalyzer } = req2('./services/analyzer') as any;
-    const { SemanticDiscoveryService } = req2('./services/semantic-discovery') as any;
-
-    // Build auth
-    const auth = token
-      ? token.startsWith('gho_') || token.length > 100
-        ? { oauthToken: token, tokenType: 'oauth' }
-        : { token, tokenType: 'pat' }
-      : {};
-
-    const github = new GitHubService(auth);
+    const auth     = buildGitHubAuth(token);
+    const github   = new GitHubService(auth);
     const analyzer = new RepositoryAnalyzer(github);
 
     const discovery = new SemanticDiscoveryService(github, analyzer, {

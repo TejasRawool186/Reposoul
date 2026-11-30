@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getReposoulHunter } from '@/lib/reposoul-server';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const token = req.headers.get('x-github-token') ?? '';
