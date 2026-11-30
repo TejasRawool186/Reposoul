@@ -206,8 +206,7 @@ export default function WorkspacesPage() {
                     size="sm"
                     onClick={() => openWorkspace(ws.id)}
                     loading={openingId === ws.id}
-                    disabled={ws.status === 'missing'}
-                    title={ws.status === 'missing' ? 'Workspace directory not found on disk' : 'Open in Kiro IDE'}
+                    title="Open in Kiro IDE"
                   >
                     Open in Kiro
                   </Button>

@@ -45,6 +45,83 @@ function RecBanner({ rec }: { rec: Recommendation }) {
   );
 }
 
+function BlueprintWorkspaceCTA({ owner, repo }: { owner: string; repo: string }) {
+  const [status, setStatus] = React.useState<'idle' | 'creating' | 'opening' | 'done' | 'error'>('idle');
+  const [msg, setMsg] = React.useState('');
+
+  async function handleOpen() {
+    setStatus('creating');
+    setMsg('');
+    try {
+      // 1. Create a workspace registry entry for this repo
+      const wsDir = `${typeof window !== 'undefined' ? (localStorage.getItem('reposoul:workspace-dir') || `C:\\ReposoulWorkspaces`) : 'C:\\ReposoulWorkspaces'}\\${owner}-${repo}`;
+      const createRes = await fetch('/api/workspaces', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          repository:    `${owner}/${repo}`,
+          workspacePath: wsDir,
+          hasBlueprint:  true,
+          hasClone:      false,
+        }),
+      });
+      const createData = await createRes.json();
+      if (!createRes.ok) throw new Error(createData.error ?? 'Failed to create workspace');
+      const wsId = createData.workspace.id;
+
+      // 2. Open in Kiro
+      setStatus('opening');
+      const openRes = await fetch(`/api/workspaces/${wsId}/open`, { method: 'POST' });
+      const openData = await openRes.json();
+      if (!openRes.ok) throw new Error(openData.error ?? 'Failed to open in Kiro');
+
+      setStatus('done');
+      setMsg(`Opened in ${openData.editor ?? 'Kiro'} at ${openData.workspacePath}`);
+    } catch (err: any) {
+      setStatus('error');
+      setMsg(err.message);
+    }
+  }
+
+  return (
+    <div className="bg-surface border border-border rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div>
+        <p className="text-sm font-semibold text-text-primary">Ready to start the resurrection?</p>
+        <p className="text-xs text-text-muted mt-0.5">
+          Prepare a Kiro IDE workspace for this revival plan and open it immediately.
+        </p>
+        <p className="text-xs text-text-muted mt-1 font-mono">
+          reposoul workspace {owner}/{repo}
+        </p>
+        {msg && (
+          <p className={`text-xs mt-2 ${status === 'error' ? 'text-error' : 'text-success'}`}>
+            {msg}
+          </p>
+        )}
+      </div>
+      <div className="flex gap-2 flex-shrink-0 flex-wrap">
+        <Button
+          size="sm"
+          onClick={handleOpen}
+          loading={status === 'creating' || status === 'opening'}
+          disabled={status === 'done'}
+        >
+          {status === 'creating' ? 'Creating workspace…'
+            : status === 'opening' ? 'Opening in Kiro…'
+            : status === 'done'    ? 'Opened ✓'
+            : 'Open in Kiro'}
+        </Button>
+        <Link href="/workspaces">
+          <Button size="sm" variant="secondary">View workspaces</Button>
+        </Link>
+        <Link href="/setup">
+          <Button size="sm" variant="secondary">Setup guide</Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export default function BlueprintPage() {
   const params = useParams();
   const owner = params.owner as string;
@@ -294,25 +371,7 @@ export default function BlueprintPage() {
 
       {/* Next-step CTA — Blueprint → Workspace */}
       {blueprint && (
-        <div className="bg-surface border border-border rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold text-text-primary">Ready to start the resurrection?</p>
-            <p className="text-xs text-text-muted mt-0.5">
-              Clone the repository and prepare a Kiro IDE workspace for this revival plan.
-            </p>
-            <p className="text-xs text-text-muted mt-1 font-mono">
-              reposoul workspace {owner}/{repo}
-            </p>
-          </div>
-          <div className="flex gap-2 flex-shrink-0">
-            <Link href="/workspaces">
-              <Button size="sm">View workspaces</Button>
-            </Link>
-            <Link href="/setup">
-              <Button size="sm" variant="secondary">Setup guide</Button>
-            </Link>
-          </div>
-        </div>
+        <BlueprintWorkspaceCTA owner={owner} repo={repo} />
       )}
     </div>
   );
