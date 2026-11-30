@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { HauntedWebLayer } from './HauntedWebLayer';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -31,7 +32,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   if (isLanding) {
-    return <div className="relative z-10">{children}</div>;
+    return (
+      <div className="relative min-h-screen">
+        <div className="haunted-decoration-layer z-[1]">
+          <HauntedWebLayer />
+        </div>
+        {children}
+      </div>
+    );
   }
 
   if (!mounted) {
@@ -56,17 +64,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar />
-        <main id="main-content" className="flex-1 px-4 sm:px-6 py-6 w-full max-w-6xl mx-auto">
-          {children}
-        </main>
-        <footer className="border-t border-border/80 py-4 px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-text-muted">
-          <span className="tracking-wider uppercase">
-            REPOSOUL &mdash; Give abandoned software a second life
-          </span>
-          <span className="font-mono text-text-subtle">
-            Open Source Resurrection Workbench
-          </span>
-        </footer>
+        <div className="relative flex-1 flex flex-col">
+          <HauntedWebLayer />
+          <main id="main-content" className="page-content flex-1 px-4 sm:px-6 py-6 w-full max-w-6xl mx-auto">
+            {children}
+          </main>
+          <footer className="page-content border-t border-border/80 py-4 px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-text-muted">
+            <span className="tracking-wider uppercase">
+              REPOSOUL &mdash; Give abandoned software a second life
+            </span>
+            <span className="font-mono text-text-subtle">
+              Open Source Resurrection Workbench
+            </span>
+          </footer>
+        </div>
       </div>
     </div>
   );
