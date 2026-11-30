@@ -1,29 +1,46 @@
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
+import { clerkMiddleware } from '@clerk/nextjs/server';
+import { NextResponse } from 'next/server';
 
 /**
- * Public routes — no sign-in required.
- * Everything not listed here is protected and redirects to /sign-in.
+ * Public paths — no sign-in required.
+ * Anything not matching stays protected and redirects to /sign-in.
  */
-const isPublic = createRouteMatcher([
-  '/',                        // horror landing page
-  '/landing(.*)',             // legacy /landing route
-  '/discover(.*)',            // graveyard search — allow unauthenticated browsing
-  '/setup(.*)',               // onboarding wizard
-  '/sign-in(.*)',             // Clerk sign-in
-  '/sign-up(.*)',             // Clerk sign-up
-  '/api/search',              // public GitHub search
-  '/api/setup/check',         // setup health check
-]);
+const PUBLIC_PATHS = [
+  '/',
+  '/landing',
+  '/discover',
+  '/setup',
+  '/sign-in',
+  '/sign-up',
+];
+
+const PUBLIC_PREFIXES = [
+  '/landing/',
+  '/discover/',
+  '/setup/',
+  '/sign-in/',
+  '/sign-up/',
+  '/api/search',
+  '/api/setup/',
+  '/_next/',
+  '/favicon',
+];
+
+function isPublic(pathname: string): boolean {
+  if (PUBLIC_PATHS.includes(pathname)) return true;
+  return PUBLIC_PREFIXES.some(p => pathname.startsWith(p));
+}
 
 export default clerkMiddleware(async (auth, req) => {
-  if (!isPublic(req)) {
+  const { pathname } = req.nextUrl;
+  if (!isPublic(pathname)) {
     await auth.protect();
   }
+  return NextResponse.next();
 });
 
 export const config = {
   matcher: [
-    // Skip Next.js internals and static files
     '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
     '/(api|trpc)(.*)',
   ],
