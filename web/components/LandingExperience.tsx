@@ -11,11 +11,13 @@ import {
   ShieldCheck,
   Sparkles,
   ArrowRight,
-  Star,
-  GitFork,
   CheckCircle2,
 } from 'lucide-react';
 import { SoulMascot } from '@/components/SoulMascot';
+import { GraveyardTombstone, type TombstoneVariant } from '@/components/GraveyardTombstone';
+import { HauntedSoundControl } from '@/components/HauntedSoundControl';
+import { HauntedSpiderWeb } from '@/components/HauntedSpiderWeb';
+import type { TombstoneRepository } from '@/lib/graveyard';
 import { MASCOT_MANIFEST, type SoulState } from '@/lib/mascot-manifest';
 import { RevealSection } from '@/components/MotionPrimitives';
 import { triggerHaptic } from '@/lib/haptics';
@@ -45,10 +47,47 @@ const EPITAPHS = [
   '"It solved exactly one problem, beautifully. Then the maintainer graduated."',
 ];
 
-const SHOWCASE_TOMBS = [
-  { name: 'flux-store', owner: 'acme-labs',  days: '2.4y', cause: 'Replaced by its own sequel',             stars: '12.4k', forks: '1.8k', lang: 'TypeScript', shape: 'stone-gothic', bg: '#1a2730', accent: '#c8d0d4' },
-  { name: 'py-cluster', owner: 'data-guild', days: '3.1y', cause: 'Maintainer moved on without a word',    stars: '8.1k',  forks: '940',  lang: 'Python',     shape: 'stone-round',  bg: '#1e1a2d', accent: '#d8cbf7' },
-  { name: 'go-router',  owner: 'net-folk',   days: '1.8y', cause: 'Dependencies outgrew the project',      stars: '5.6k',  forks: '610',  lang: 'Go',         shape: 'stone-slab',   bg: '#1a2d1a', accent: '#c7f4b2' },
+const SHOWCASE_TOMBS: Array<{
+  variant: TombstoneVariant;
+  imageSrc: string;
+  repository: TombstoneRepository;
+}> = [
+  {
+    variant: 'cryptstone',
+    imageSrc: '/mascot/tombstone-cryptstone.gif',
+    repository: {
+      full_name: 'acme-labs/flux-store',
+      silenceLabel: '2.4y',
+      causeOfDeath: 'Replaced by its own sequel',
+      stargazers_count: 12400,
+      forks_count: 1800,
+      language: 'TypeScript',
+    },
+  },
+  {
+    variant: 'soulstone',
+    imageSrc: '/mascot/tombstone-soulstone.gif',
+    repository: {
+      full_name: 'data-guild/py-cluster',
+      silenceLabel: '3.1y',
+      causeOfDeath: 'Maintainer moved on without a word',
+      stargazers_count: 8100,
+      forks_count: 940,
+      language: 'Python',
+    },
+  },
+  {
+    variant: 'rootstone',
+    imageSrc: '/mascot/tombstone-rootstone.gif',
+    repository: {
+      full_name: 'net-folk/go-router',
+      silenceLabel: '1.8y',
+      causeOfDeath: 'Dependencies outgrew the project',
+      stargazers_count: 5600,
+      forks_count: 610,
+      language: 'Go',
+    },
+  },
 ];
 
 const SOUL_ROSTER: SoulState[] = ['idle', 'detective', 'analyst', 'architect', 'resurrection', 'guardian'];
@@ -127,6 +166,8 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
                 Enter the Crypt
               </Link>
             )}
+
+            <HauntedSoundControl />
           </div>
         </div>
       </nav>
@@ -229,8 +270,9 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
       </section>
 
       {/* 6-Stage Ritual */}
-      <section id="journey" className="relative py-24 px-5 sm:px-6">
-        <div className="max-w-6xl mx-auto">
+      <section id="journey" className="relative z-10 py-24 px-5 sm:px-6 overflow-hidden">
+        <HauntedSpiderWeb position="bottom-right" size="small" opacity={0.055} desktopOnly />
+        <div className="max-w-6xl mx-auto page-content">
           <RevealSection className="text-center mb-14">
             <p className="section-label mb-3">The Ritual</p>
             <h2 className="font-display text-3xl sm:text-5xl text-text-primary">
@@ -267,58 +309,26 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
       </section>
 
       {/* Tombstone Showcase */}
-      <section id="graveyard" className="relative py-24 px-5 sm:px-6 bg-surface/35 border-y border-border/60">
+      <section id="graveyard" className="relative z-10 py-24 px-5 sm:px-6 bg-surface/35 border-y border-border/60">
         <div className="max-w-5xl mx-auto text-center">
           <RevealSection>
             <p className="section-label mb-3">The Graveyard</p>
             <h2 className="font-display text-3xl sm:text-5xl text-text-primary mb-4">
               Every repo tells a story
             </h2>
-            <p className="text-text-secondary max-w-xl mx-auto text-sm leading-relaxed mb-14">
+            <p className="text-text-secondary max-w-xl mx-auto text-sm leading-relaxed mb-12">
               Tombstone cards preserve technical evidence at a glance: stars, forks, commit silence, language, and deterministic cause of death.
             </p>
           </RevealSection>
 
-          <div className="grid gap-x-8 gap-y-14 grid-cols-1 sm:grid-cols-3 max-w-3xl mx-auto">
-            {SHOWCASE_TOMBS.map((t, i) => (
-              <div key={t.name} className="plot flex flex-col items-center" style={{ '--i': i } as React.CSSProperties}>
-                <div className="stone-wrap w-full" style={{ '--tilt': i === 1 ? 1.5 : -1.5 } as React.CSSProperties}>
-                  <div
-                    className={`${t.shape} relative z-10 flex flex-col items-center text-center border p-5 pt-12 min-h-[235px]`}
-                    style={{
-                      background: `radial-gradient(ellipse at 30% 10%, rgba(164,173,178,0.14), transparent 70%), ${t.bg}`,
-                      borderColor: 'rgba(164,173,178,0.24)',
-                    }}
-                  >
-                    <div className="font-display text-xs tracking-widest mb-1.5 opacity-70" style={{ color: t.accent }}>
-                      R.I.P.
-                    </div>
-                    <div className="font-display text-xl" style={{ color: t.accent }}>{t.name}</div>
-                    <div className="text-text-secondary text-xs mt-1 font-mono">{t.owner}</div>
-                    <div className="text-xs font-mono tracking-wider mt-1.5 opacity-80" style={{ color: t.accent }}>
-                      silent {t.days}
-                    </div>
-                    <p className="font-display-italic text-xs mt-4 leading-snug" style={{ color: t.accent }}>
-                      {t.cause}
-                    </p>
-                    <div className="flex-1" />
-                    <div
-                      className="mt-3 rounded-pill px-3 py-1 text-[11px] flex items-center gap-2"
-                      style={{ background: 'rgba(164,173,178,0.12)', color: t.accent }}
-                    >
-                      <span>{t.lang}</span>
-                      <span className="inline-flex items-center gap-1 font-mono">
-                        <Star className="w-3 h-3" aria-hidden />
-                        {t.stars}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-mono">
-                        <GitFork className="w-3 h-3" aria-hidden />
-                        {t.forks}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div className="stone-mound w-full" aria-hidden />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 lg:gap-x-10 gap-y-12 max-w-5xl mx-auto items-end">
+            {SHOWCASE_TOMBS.map(tomb => (
+              <div key={tomb.repository.full_name} className="w-full max-w-[320px] sm:max-w-[330px] md:max-w-none mx-auto">
+                <GraveyardTombstone
+                  repository={tomb.repository}
+                  variant={tomb.variant}
+                  imageSrc={tomb.imageSrc}
+                />
               </div>
             ))}
           </div>
@@ -335,8 +345,9 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
       </section>
 
       {/* Features */}
-      <section id="features" className="relative py-24 px-5 sm:px-6">
-        <div className="max-w-6xl mx-auto">
+      <section id="features" className="relative z-10 py-24 px-5 sm:px-6 overflow-hidden">
+        <HauntedSpiderWeb position="bottom-left" size="small" opacity={0.055} desktopOnly />
+        <div className="max-w-6xl mx-auto page-content">
           <RevealSection className="text-center mb-14">
             <p className="section-label mb-3">The Workbench</p>
             <h2 className="font-display text-3xl sm:text-5xl text-text-primary">

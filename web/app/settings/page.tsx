@@ -12,6 +12,8 @@ import {
   type CreatureSpeed,
   type CreatureFrequency,
   type CreaturePlacement,
+  type SpiderEncounterIntensity,
+  type SpiderEncounterFrequency,
 } from '@/components/AtmosphereProvider';
 import { useToken } from '@/lib/token-context';
 import { isVibrationSupported, triggerHaptic } from '@/lib/haptics';
@@ -111,6 +113,8 @@ export default function SettingsPage() {
     setWitchConfig,
     spiderConfig,
     setSpiderConfig,
+    approachingSpiderConfig,
+    setApproachingSpiderConfig,
     resetCreatureConfigs,
   } = useAtmosphere();
 
@@ -341,7 +345,7 @@ export default function SettingsPage() {
       <Section
         id="creatures"
         title="Haunted Creatures"
-        description="Independently tune opacity, size, speed, frequency, and placement for the Flying Witch and Top-Down Hanging Spider. All settings persist automatically."
+        description="Independently tune opacity, size, speed, frequency, and effects for the Flying Witch, Top-Down Hanging Spider, and Landing Approaching Spider. All settings persist automatically."
       >
         {(preset === 'calm' || !effectsEnabled || prefersReducedMotion) && (
           <div className="bg-warning/10 border border-warning/30 rounded-lg px-3.5 py-2.5 text-xs text-warning flex flex-wrap items-center justify-between gap-2">
@@ -641,6 +645,120 @@ export default function SettingsPage() {
               </select>
             </div>
           </div>
+        </div>
+
+        {/* Approaching Spider Controls (Landing page only) */}
+        <div className="bg-elevated border border-border rounded-lg p-4 space-y-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <img
+                src={prefersReducedMotion ? '/mascot/static/haunted-spider.png' : '/mascot/haunted-spider.gif'}
+                alt=""
+                aria-hidden
+                width={36}
+                height={33}
+                className="w-9 h-8 object-contain shrink-0 opacity-90"
+              />
+              <div>
+                <h3 className="text-sm font-semibold text-text-primary">Approaching Spider</h3>
+                <p className="text-[11px] text-text-muted">
+                  Landing page only — 3D depth approach &amp; ember particle dissolve
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={approachingSpiderConfig.enabled}
+              onClick={() => {
+                triggerHaptic('tap');
+                setApproachingSpiderConfig({ enabled: !approachingSpiderConfig.enabled });
+              }}
+              className={`tactile-btn px-3 py-1 rounded border text-xs font-semibold ${
+                approachingSpiderConfig.enabled
+                  ? 'border-primary/40 bg-primary/15 text-primary'
+                  : 'border-border bg-surface text-text-muted'
+              }`}
+            >
+              {approachingSpiderConfig.enabled ? 'On' : 'Off'}
+            </button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <label htmlFor="approach-max-scale" className="text-text-secondary">
+                  Maximum scale (1.2x–1.9x)
+                </label>
+                <span className="font-mono text-text-primary">
+                  {approachingSpiderConfig.maxScale.toFixed(2)}x
+                </span>
+              </div>
+              <input
+                id="approach-max-scale"
+                type="range"
+                min={120}
+                max={190}
+                step={5}
+                value={Math.round(approachingSpiderConfig.maxScale * 100)}
+                onChange={e =>
+                  setApproachingSpiderConfig({ maxScale: Number(e.target.value) / 100 })
+                }
+                className="w-full accent-primary cursor-pointer"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label htmlFor="approach-intensity" className="text-text-secondary block mb-1">
+                  Animation intensity
+                </label>
+                <select
+                  id="approach-intensity"
+                  value={approachingSpiderConfig.intensity}
+                  onChange={e =>
+                    setApproachingSpiderConfig({
+                      intensity: e.target.value as SpiderEncounterIntensity,
+                    })
+                  }
+                  className="w-full bg-surface border border-border rounded px-2.5 py-1.5 text-text-primary focus:outline-none focus:border-primary"
+                >
+                  <option value="subtle">Subtle</option>
+                  <option value="normal">Normal</option>
+                  <option value="cinematic">Cinematic</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="approach-frequency" className="text-text-secondary block mb-1">
+                  Frequency
+                </label>
+                <select
+                  id="approach-frequency"
+                  value={approachingSpiderConfig.frequency}
+                  onChange={e =>
+                    setApproachingSpiderConfig({
+                      frequency: e.target.value as SpiderEncounterFrequency,
+                    })
+                  }
+                  className="w-full bg-surface border border-border rounded px-2.5 py-1.5 text-text-primary focus:outline-none focus:border-primary"
+                >
+                  <option value="once">Once per visit</option>
+                  <option value="normal">Long cooldown</option>
+                  <option value="frequent">Frequent replay</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <label className="flex items-center justify-between gap-2 pt-1 text-xs cursor-pointer">
+            <span className="text-text-secondary">Ember &amp; purple particle dissolve effect</span>
+            <input
+              type="checkbox"
+              checked={approachingSpiderConfig.dissolveEnabled}
+              onChange={e => setApproachingSpiderConfig({ dissolveEnabled: e.target.checked })}
+              className="accent-primary h-4 w-4 cursor-pointer"
+            />
+          </label>
         </div>
 
         <div className="flex justify-end">

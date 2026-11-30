@@ -16,6 +16,8 @@ interface HauntedCreaturesProps {
   previewInSettings: boolean;
   witchConfig: HauntedVisibilityConfig;
   spiderConfig: HauntedVisibilityConfig;
+  onWitchStart?: () => void;
+  onWitchEnd?: () => void;
 }
 
 type ViewportTier = 'mobile' | 'tablet' | 'desktop';
@@ -74,6 +76,8 @@ export function HauntedCreatures({
   previewInSettings,
   witchConfig,
   spiderConfig,
+  onWitchStart,
+  onWitchEnd,
 }: HauntedCreaturesProps) {
   const [tier, setTier] = useState<ViewportTier>('desktop');
   const [tabHidden, setTabHidden] = useState(false);
@@ -82,6 +86,7 @@ export function HauntedCreatures({
   const [witchActive, setWitchActive] = useState(false);
   const [witchRunKey, setWitchRunKey] = useState(0);
   const witchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const witchSoundPlayedRunRef = useRef<number>(0);
 
   // Spider single-instance state
   const [spiderPhase, setSpiderPhase] = useState<'idle' | 'descending' | 'paused' | 'retracting'>('idle');
@@ -268,6 +273,15 @@ export function HauntedCreatures({
               width: `${witchWidth}px`,
               opacity: witchConfig.opacity,
               animation: `witchFlightLTR ${witchDuration}ms cubic-bezier(0.25, 0.05, 0.75, 0.95) forwards`,
+            }}
+            onAnimationStart={() => {
+              if (witchSoundPlayedRunRef.current !== witchRunKey) {
+                witchSoundPlayedRunRef.current = witchRunKey;
+                onWitchStart?.();
+              }
+            }}
+            onAnimationEnd={() => {
+              onWitchEnd?.();
             }}
           >
             <img

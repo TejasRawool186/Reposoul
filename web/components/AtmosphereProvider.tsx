@@ -1,14 +1,31 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { HauntedCreatures } from './HauntedCreatures';
+import {
+  HAUNTED_AUDIO_STORAGE_KEY,
+  DEFAULT_HAUNTED_AUDIO_SETTINGS,
+  sanitizeHauntedAudioSettings,
+  HauntedAudioController,
+  type HauntedAudioSettings,
+  type HauntedAudioSnapshot,
+  type HauntedSound,
+} from '@/lib/haunted-audio';
+
+const HauntedSpiderEncounter = dynamic(
+  () => import('./HauntedSpiderEncounter').then(mod => mod.HauntedSpiderEncounter),
+  { ssr: false },
+);
 
 export type AtmospherePreset = 'calm' | 'haunted' | 'nightmare';
 export type MotionPreference = 'system' | 'reduce' | 'full';
 export type CreatureFrequency = 'rare' | 'normal' | 'frequent';
 export type CreatureSpeed = 'slow' | 'normal' | 'fast';
 export type CreaturePlacement = 'left' | 'right' | 'alternating';
+export type SpiderEncounterIntensity = 'subtle' | 'normal' | 'cinematic';
+export type SpiderEncounterFrequency = 'once' | 'normal' | 'frequent';
 
 export interface HauntedVisibilityConfig {
   enabled: boolean;
@@ -19,6 +36,22 @@ export interface HauntedVisibilityConfig {
   placement: CreaturePlacement;
   landingOnly?: boolean;
 }
+
+export interface ApproachingSpiderConfig {
+  enabled: boolean;
+  intensity: SpiderEncounterIntensity;
+  frequency: SpiderEncounterFrequency;
+  maxScale: number;
+  dissolveEnabled: boolean;
+}
+
+export const DEFAULT_APPROACHING_SPIDER_CONFIG: ApproachingSpiderConfig = {
+  enabled: true,
+  intensity: 'normal',
+  frequency: 'once',
+  maxScale: 1.65,
+  dissolveEnabled: true,
+};
 
 export const DEFAULT_WITCH_CONFIG: HauntedVisibilityConfig = {
   enabled: true,
@@ -60,6 +93,15 @@ export interface AtmosphereContextValue {
   setWitchConfig: (patch: Partial<HauntedVisibilityConfig>) => void;
   spiderConfig: HauntedVisibilityConfig;
   setSpiderConfig: (patch: Partial<HauntedVisibilityConfig>) => void;
+  approachingSpiderConfig: ApproachingSpiderConfig;
+  setApproachingSpiderConfig: (patch: Partial<ApproachingSpiderConfig>) => void;
+  audioSettings: HauntedAudioSettings;
+  activeSound: HauntedSound | null;
+  audioInteracted: boolean;
+  autoplayBlocked: boolean;
+  setMasterAudioEnabled: (enabled: boolean) => void;
+  setSoundAudioEnabled: (sound: HauntedSound, enabled: boolean) => void;
+  stopAllAudio: () => void;
   resetCreatureConfigs: () => void;
   routeLabel: string;
 }
@@ -75,6 +117,7 @@ const HAPTICS_KEY = 'reposoul:haptics-enabled';
 const VIBRATION_KEY = 'reposoul:vibration-enabled';
 const WITCH_CFG_KEY = 'reposoul:creature-witch';
 const SPIDER_CFG_KEY = 'reposoul:creature-spider';
+const APPROACHING_SPIDER_CFG_KEY = 'reposoul:creature-approaching-spider';
 
 /**
  * Only halloween.js ambient corner webs, blinking eyes, and tombstones are managed via body classes.
@@ -111,8 +154,8 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
     return {
       label: 'Landing — Haunted Showcase',
       capPreset: 'nightmare',
-      hauntedClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-tombstones', 'halloween-intensity-normal'],
+      hauntedClasses: ['halloween', 'halloween-eyes', 'halloween-intensity-subtle'],
+      nightmareClasses: ['halloween', 'halloween-eyes', 'halloween-tombstones', 'halloween-intensity-normal'],
       embers: 10,
       vignetteOpacity: 0.32,
     };
@@ -121,8 +164,8 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
     return {
       label: 'The Crypt — Haunted',
       capPreset: 'nightmare',
-      hauntedClasses: ['halloween', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-intensity-normal'],
+      hauntedClasses: ['halloween', 'halloween-eyes', 'halloween-intensity-subtle'],
+      nightmareClasses: ['halloween', 'halloween-eyes', 'halloween-intensity-normal'],
       embers: 7,
       vignetteOpacity: 0.28,
     };
@@ -131,8 +174,8 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
     return {
       label: 'The Graveyard — Graveyard Mist',
       capPreset: 'nightmare',
-      hauntedClasses: ['halloween', 'halloween-screen-left-top', 'halloween-tombstones', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-bottom', 'halloween-tombstones', 'halloween-intensity-normal'],
+      hauntedClasses: ['halloween', 'halloween-tombstones', 'halloween-intensity-subtle'],
+      nightmareClasses: ['halloween', 'halloween-tombstones', 'halloween-intensity-normal'],
       embers: 8,
       vignetteOpacity: 0.3,
     };
@@ -141,8 +184,8 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
     return {
       label: 'Autopsy Room — Focused Inspection',
       capPreset: 'nightmare',
-      hauntedClasses: ['halloween', 'halloween-screen-right-top', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-intensity-subtle'],
+      hauntedClasses: ['halloween', 'halloween-intensity-subtle'],
+      nightmareClasses: ['halloween', 'halloween-eyes', 'halloween-intensity-subtle'],
       embers: 4,
       vignetteOpacity: 0.24,
     };
@@ -151,8 +194,8 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
     return {
       label: 'Blueprint — Planning Clarity',
       capPreset: 'haunted',
-      hauntedClasses: ['halloween', 'halloween-screen-right-top', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-right-top', 'halloween-intensity-subtle'],
+      hauntedClasses: ['halloween', 'halloween-intensity-subtle'],
+      nightmareClasses: ['halloween', 'halloween-intensity-subtle'],
       embers: 3,
       vignetteOpacity: 0.2,
     };
@@ -161,8 +204,8 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
     return {
       label: 'Trial by Fire — Guardian Gate',
       capPreset: 'nightmare',
-      hauntedClasses: ['halloween', 'halloween-screen-right-top', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-intensity-subtle'],
+      hauntedClasses: ['halloween', 'halloween-intensity-subtle'],
+      nightmareClasses: ['halloween', 'halloween-eyes', 'halloween-intensity-subtle'],
       embers: 8,
       vignetteOpacity: 0.26,
       guardianGlow: true,
@@ -172,8 +215,8 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
     return {
       label: 'The Grave Opens — Release Gate',
       capPreset: 'haunted',
-      hauntedClasses: ['halloween', 'halloween-screen-right-top', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-right-top', 'halloween-intensity-subtle'],
+      hauntedClasses: ['halloween', 'halloween-intensity-subtle'],
+      nightmareClasses: ['halloween', 'halloween-intensity-subtle'],
       embers: 6,
       vignetteOpacity: 0.24,
       portalGlow: true,
@@ -183,8 +226,8 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
     return {
       label: 'Resurrection Chamber — Portal',
       capPreset: 'haunted',
-      hauntedClasses: ['halloween', 'halloween-screen-right-top', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-right-top', 'halloween-intensity-subtle'],
+      hauntedClasses: ['halloween', 'halloween-intensity-subtle'],
+      nightmareClasses: ['halloween', 'halloween-intensity-subtle'],
       embers: 5,
       vignetteOpacity: 0.22,
       portalGlow: true,
@@ -204,8 +247,8 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
     return {
       label: 'Control Room — Calm Default',
       capPreset: 'calm',
-      hauntedClasses: ['halloween', 'halloween-screen-right-top', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-intensity-normal'],
+      hauntedClasses: ['halloween', 'halloween-intensity-subtle'],
+      nightmareClasses: ['halloween', 'halloween-eyes', 'halloween-intensity-normal'],
       embers: 5,
       vignetteOpacity: 0.22,
     };
@@ -213,8 +256,8 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
   return {
     label: 'REPOSOUL Workbench',
     capPreset: 'haunted',
-    hauntedClasses: ['halloween', 'halloween-screen-right-top', 'halloween-intensity-subtle'],
-    nightmareClasses: ['halloween', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-intensity-subtle'],
+    hauntedClasses: ['halloween', 'halloween-intensity-subtle'],
+    nightmareClasses: ['halloween', 'halloween-eyes', 'halloween-intensity-subtle'],
     embers: 4,
     vignetteOpacity: 0.22,
   };
@@ -281,6 +324,37 @@ function sanitizeConfig(
   }
 }
 
+function sanitizeApproachingSpiderConfig(raw: string | null): ApproachingSpiderConfig {
+  if (!raw) return DEFAULT_APPROACHING_SPIDER_CONFIG;
+  try {
+    const parsed = JSON.parse(raw);
+    const intensity: SpiderEncounterIntensity =
+      parsed.intensity === 'subtle' || parsed.intensity === 'normal' || parsed.intensity === 'cinematic'
+        ? parsed.intensity
+        : DEFAULT_APPROACHING_SPIDER_CONFIG.intensity;
+    const frequency: SpiderEncounterFrequency =
+      parsed.frequency === 'once' || parsed.frequency === 'normal' || parsed.frequency === 'frequent'
+        ? parsed.frequency
+        : DEFAULT_APPROACHING_SPIDER_CONFIG.frequency;
+    const maxScale =
+      typeof parsed.maxScale === 'number'
+        ? Math.min(1.9, Math.max(1.2, parsed.maxScale))
+        : DEFAULT_APPROACHING_SPIDER_CONFIG.maxScale;
+    return {
+      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : DEFAULT_APPROACHING_SPIDER_CONFIG.enabled,
+      intensity,
+      frequency,
+      maxScale: Math.round(maxScale * 100) / 100,
+      dissolveEnabled:
+        typeof parsed.dissolveEnabled === 'boolean'
+          ? parsed.dissolveEnabled
+          : DEFAULT_APPROACHING_SPIDER_CONFIG.dissolveEnabled,
+    };
+  } catch {
+    return DEFAULT_APPROACHING_SPIDER_CONFIG;
+  }
+}
+
 export function AtmosphereProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/';
 
@@ -295,7 +369,18 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
   const [previewInSettings, setPreviewInSettings]   = useState(false);
   const [witchConfig, setWitchConfigState]          = useState<HauntedVisibilityConfig>(DEFAULT_WITCH_CONFIG);
   const [spiderConfig, setSpiderConfigState]        = useState<HauntedVisibilityConfig>(DEFAULT_SPIDER_CONFIG);
+  const [approachingSpiderConfig, setApproachingSpiderConfigState] = useState<ApproachingSpiderConfig>(
+    DEFAULT_APPROACHING_SPIDER_CONFIG,
+  );
   const [halloweenSyncFn, setHalloweenSyncFn]       = useState<(() => void) | null>(null);
+
+  const audioControllerRef = useRef<HauntedAudioController | null>(null);
+  const [audioSnap, setAudioSnap] = useState<HauntedAudioSnapshot>(() => ({
+    settings: DEFAULT_HAUNTED_AUDIO_SETTINGS,
+    activeSound: null,
+    interactedInSession: false,
+    autoplayBlocked: false,
+  }));
 
   useEffect(() => {
     setMounted(true);
@@ -340,6 +425,18 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
         maxScale: 96,
       }),
     );
+    setApproachingSpiderConfigState(
+      sanitizeApproachingSpiderConfig(localStorage.getItem(APPROACHING_SPIDER_CFG_KEY)),
+    );
+
+    const ctrl =
+      audioControllerRef.current ?? new HauntedAudioController(DEFAULT_HAUNTED_AUDIO_SETTINGS);
+    audioControllerRef.current = ctrl;
+    const unsubAudio = ctrl.subscribe(setAudioSnap);
+    const savedAudio = sanitizeHauntedAudioSettings(
+      localStorage.getItem(HAUNTED_AUDIO_STORAGE_KEY),
+    );
+    ctrl.restoreSettings(savedAudio);
 
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     setSystemReduced(mq.matches);
@@ -357,6 +454,9 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
 
     return () => {
       cancelled = true;
+      unsubAudio();
+      ctrl.dispose();
+      audioControllerRef.current = null;
       mq.removeEventListener('change', onChange);
     };
   }, []);
@@ -426,11 +526,46 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
     });
   }, []);
 
+  const setApproachingSpiderConfig = useCallback((patch: Partial<ApproachingSpiderConfig>) => {
+    setApproachingSpiderConfigState(prev => {
+      const next: ApproachingSpiderConfig = {
+        ...prev,
+        ...patch,
+        maxScale:
+          Math.round(Math.min(1.9, Math.max(1.2, patch.maxScale ?? prev.maxScale)) * 100) / 100,
+      };
+      localStorage.setItem(APPROACHING_SPIDER_CFG_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const setMasterAudioEnabled = useCallback((enabled: boolean) => {
+    const ctrl = audioControllerRef.current;
+    if (!ctrl) return;
+    ctrl.setMasterEnabled(enabled, true);
+    localStorage.setItem(HAUNTED_AUDIO_STORAGE_KEY, JSON.stringify(ctrl.getSnapshot().settings));
+  }, []);
+
+  const setSoundAudioEnabled = useCallback((sound: HauntedSound, enabled: boolean) => {
+    const ctrl = audioControllerRef.current;
+    if (!ctrl) return;
+    ctrl.setSoundEnabled(sound, enabled, true);
+    localStorage.setItem(HAUNTED_AUDIO_STORAGE_KEY, JSON.stringify(ctrl.getSnapshot().settings));
+  }, []);
+
+  const stopAllAudio = useCallback(() => {
+    audioControllerRef.current?.stopAllSounds();
+  }, []);
+
   const resetCreatureConfigs = useCallback(() => {
     setWitchConfigState(DEFAULT_WITCH_CONFIG);
     setSpiderConfigState(DEFAULT_SPIDER_CONFIG);
+    setApproachingSpiderConfigState(DEFAULT_APPROACHING_SPIDER_CONFIG);
+    audioControllerRef.current?.restoreSettings(DEFAULT_HAUNTED_AUDIO_SETTINGS);
     localStorage.removeItem(WITCH_CFG_KEY);
     localStorage.removeItem(SPIDER_CFG_KEY);
+    localStorage.removeItem(APPROACHING_SPIDER_CFG_KEY);
+    localStorage.removeItem(HAUNTED_AUDIO_STORAGE_KEY);
   }, []);
 
   const profile = useMemo(() => getRouteProfile(pathname), [pathname]);
@@ -473,6 +608,65 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
     return Math.min(profile.embers, 5);
   }, [mounted, effectivePreset, prefersReducedMotion, profile.embers]);
 
+  const isLandingRoute = pathname === '/' || pathname.startsWith('/landing');
+
+  // Stop all creature audio immediately when leaving landing, tab hidden, or reduced/calm mode
+  useEffect(() => {
+    if (!mounted) return;
+    if (!isLandingRoute || !effectsEnabled || prefersReducedMotion || effectivePreset === 'calm') {
+      audioControllerRef.current?.stopAllSounds();
+    }
+    const onVisibility = () => {
+      if (document.hidden) {
+        audioControllerRef.current?.stopAllSounds();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [mounted, isLandingRoute, effectsEnabled, prefersReducedMotion, effectivePreset]);
+
+  // Returning visitors with saved masterEnabled=true still require a new page gesture (no load autoplay)
+  useEffect(() => {
+    if (!mounted || !isLandingRoute) return;
+    if (!audioSnap.settings.masterEnabled || audioSnap.interactedInSession) return;
+
+    const unlock = () => {
+      audioControllerRef.current?.markUserInteraction();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+    window.addEventListener('keydown', unlock, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [mounted, isLandingRoute, audioSnap.settings.masterEnabled, audioSnap.interactedInSession]);
+
+  const handleWitchStart = useCallback(() => {
+    if (!isLandingRoute || !effectsEnabled || prefersReducedMotion || effectivePreset === 'calm') return;
+    void audioControllerRef.current?.playSound('witch');
+  }, [isLandingRoute, effectsEnabled, prefersReducedMotion, effectivePreset]);
+
+  const handleWitchEnd = useCallback(() => {
+    audioControllerRef.current?.stopSound('witch');
+  }, []);
+
+  const handleSpiderStageChange = useCallback(
+    (stage: 'idle' | 'distant' | 'approaching' | 'hold' | 'dissolve') => {
+      if (!isLandingRoute || !effectsEnabled || prefersReducedMotion || effectivePreset === 'calm') {
+        audioControllerRef.current?.stopSound('spider');
+        return;
+      }
+      if (stage === 'approaching') {
+        void audioControllerRef.current?.playSound('spider');
+      } else if (stage === 'dissolve' || stage === 'idle') {
+        audioControllerRef.current?.stopSound('spider');
+      }
+    },
+    [isLandingRoute, effectsEnabled, prefersReducedMotion, effectivePreset],
+  );
+
   const value: AtmosphereContextValue = {
     preset,
     effectivePreset,
@@ -494,6 +688,15 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
     setWitchConfig,
     spiderConfig,
     setSpiderConfig,
+    approachingSpiderConfig,
+    setApproachingSpiderConfig,
+    audioSettings: audioSnap.settings,
+    activeSound: audioSnap.activeSound,
+    audioInteracted: audioSnap.interactedInSession,
+    autoplayBlocked: audioSnap.autoplayBlocked,
+    setMasterAudioEnabled,
+    setSoundAudioEnabled,
+    stopAllAudio,
     resetCreatureConfigs,
     routeLabel: profile.label,
   };
@@ -570,6 +773,20 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
           previewInSettings={previewInSettings}
           witchConfig={witchConfig}
           spiderConfig={spiderConfig}
+          onWitchStart={handleWitchStart}
+          onWitchEnd={handleWitchEnd}
+        />
+      )}
+
+      {/* Landing-only 3D Approaching Spider & Particle Dissolve */}
+      {mounted && isLandingRoute && (
+        <HauntedSpiderEncounter
+          pathname={pathname}
+          effectsEnabled={effectsEnabled}
+          effectivePreset={effectivePreset}
+          prefersReducedMotion={prefersReducedMotion}
+          config={approachingSpiderConfig}
+          onStageChange={handleSpiderStageChange}
         />
       )}
 
@@ -602,6 +819,15 @@ export function useAtmosphere(): AtmosphereContextValue {
       setWitchConfig: () => {},
       spiderConfig: DEFAULT_SPIDER_CONFIG,
       setSpiderConfig: () => {},
+      approachingSpiderConfig: DEFAULT_APPROACHING_SPIDER_CONFIG,
+      setApproachingSpiderConfig: () => {},
+      audioSettings: DEFAULT_HAUNTED_AUDIO_SETTINGS,
+      activeSound: null,
+      audioInteracted: false,
+      autoplayBlocked: false,
+      setMasterAudioEnabled: () => {},
+      setSoundAudioEnabled: () => {},
+      stopAllAudio: () => {},
       resetCreatureConfigs: () => {},
       routeLabel: 'REPOSOUL',
     };
