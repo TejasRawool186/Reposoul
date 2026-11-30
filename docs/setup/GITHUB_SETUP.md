@@ -86,4 +86,4 @@ reposoul scan your-org --include-private --max-repos 20
 - Never commit your `.env` file (it is in `.gitignore` by default)
 - Use the minimum required scope (`public_repo` unless you need private access)
 - Revoke tokens at [github.com/settings/tokens](https://github.com/settings/tokens) if compromised
-- Tokens with `repo` scope grant full repository access — treat them as passwords
+See [Environment Variables Reference](../deployment/ENVIRONMENT_VARIABLES.md) and [Credential Handling](../security/CREDENTIAL_HANDLING.md) for additional storage details.

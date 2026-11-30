@@ -32,7 +32,8 @@
 | `web/lib/haptics.ts` | Feature-detected Web Vibration API wrapper (`triggerHaptic`, `isVibrationSupported`) |
 | `web/lib/mascot-manifest.ts` | Central manifest mapping all 10 `SoulState` values to GIFs, static PNGs, intrinsic dimensions, and glows |
 | `web/components/SoulMascot.tsx` | Reusable state-driven mascot component (`idle`, `detective`, `analyst`, `architect`, `resurrection`, `technician`, `guardian`, `victory`, `broken`, `sleeping`) with reduced-motion static PNG fallback and zero CLS |
-| `web/components/AtmosphereProvider.tsx` | Centralized Halloween.js + CSS floating ember + vignette provider with `Calm`, `Haunted`, and `Nightmare` presets and route-scoped intensity |
+| `web/components/AtmosphereProvider.tsx` | Centralized Halloween.js + CSS floating ember + vignette provider with `Calm`, `Haunted`, and `Nightmare` presets, route-scoped intensity, and independent `HauntedVisibilityConfig` state (`witchConfig`, `spiderConfig`) |
+| `web/components/HauntedCreatures.tsx` | Dedicated `FlyingWitch` (`haunted-witch.gif`, `z-[2]` behind hero foreground, left-to-right flight) and top-down `HangingSpider` (`haunted-spider-topview.gif`, `z-30`, CSS silk thread descent/pause/retract) |
 | `web/components/SmoothScrollProvider.tsx` | Lenis smooth scrolling on editorial routes with nested-scroll exclusions + Framer Motion `<MotionConfig>` |
 | `web/components/MotionPrimitives.tsx` | `PageEnter`, `RevealSection`, `AnimatedProgressBar` |
 | `web/components/ui/ErrorBanner.tsx` | Structured error recovery panel with `SoulMascot` (`broken`), root cause hint, retry safety, and recovery actions |
@@ -66,7 +67,7 @@
 - `/workspaces/[id]/validate` (`web/app/workspaces/[id]/validate/page.tsx`) — Trial by Fire with `SoulMascot` (`guardian` / `victory` / `broken`), Lucide category icons, rounded scores, and `ErrorBanner`.
 - `/workspaces/[id]/release` (`web/app/workspaces/[id]/release/page.tsx`) — The Grave Opens with `SoulMascot` (`guardian` / `victory` / `broken`), PR preview, and clipboard feedback.
 - `/setup` (`web/app/setup/page.tsx`) — The Ritual 6-step guide with `SoulMascot` (`technician` / `victory` / `broken`), expandable "What / Why / How to obtain / If it fails" guidance per step, live environment & GitHub rate-limit tests, and copyable MCP config.
-- `/settings` (`web/app/settings/page.tsx`) — Control Room with `SoulMascot` (`technician`), Calm / Haunted / Nightmare preset switcher, master effects toggle, live preview toggle, motion preference (`system` / `reduce` / `full`), Lenis toggle, visual tactile & Web Vibration API toggles, credential test/save, and reset control.
+- `/settings` (`web/app/settings/page.tsx`) — Control Room with `SoulMascot` (`technician`), Calm / Haunted / Nightmare preset switcher, master effects toggle, live preview toggle, **Haunted Creatures** section (independent Flying Witch & Hanging Spider opacity/size/speed/frequency/placement controls + live visibility preview stage), motion preference (`system` / `reduce` / `full`), Lenis toggle, visual tactile & Web Vibration API toggles, credential test/save, and reset control.
 - `web/app/error.tsx` & `web/app/not-found.tsx` — Integrated `SoulMascot` (`broken` / `detective`) and recovery links.
 
 ---
@@ -88,3 +89,4 @@ All 10 user-provided GIFs in `web/public/mascot/` are integrated via `MASCOT_MAN
 - **Fixed:** Missing `/favicon.svg` 404 resolved by copying `assets/favicon.svg` to `web/public/favicon.svg`.
 - **Fixed:** `web/package.json` `"build"` updated to `"next build --webpack"` because Next.js 16.4.6 Turbopack panics on Windows when spawning its PostCSS Node child process (`next build --webpack` builds all 19 routes cleanly).
 - **Known Limitation:** `web/package.json` `"lint": "next lint"` fails in Next.js 16.4.6 because the `next lint` CLI subcommand was removed in Next.js 16; root linting runs cleanly via `npm run lint` (`eslint src tests`).
+

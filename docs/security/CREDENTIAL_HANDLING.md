@@ -48,13 +48,12 @@ Applied to all responses via `next.config.mjs`:
 ## Dependency security
 
 ```bash
-npm audit --omit=dev    # 0 production vulnerabilities (verified at Phase 0)
+npm audit --omit=dev
 ```
 
-Dev-only advisories exist in Vitest's `tinypool` dependency. These are dev-only
-and do not affect the production build or CLI.
+Run `npm audit --omit=dev` in both root and `web/` regularly to monitor upstream production advisories (for example `simple-git`, `uuid`, and `zod`), as well as dev-only advisories (such as Vitest's `tinypool`).
 
 ## Reporting vulnerabilities
 
 Report security issues privately to the maintainers before creating public issues.
-See [SECURITY.md](../SECURITY.md) in the repository root.
+See [.github/SECURITY.md](../../.github/SECURITY.md) and [SECURITY_OVERVIEW.md](SECURITY_OVERVIEW.md).

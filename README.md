@@ -1,546 +1,165 @@
 # REPOSOUL
 
-**Open Source Resurrection Workbench**
+**Open Source Resurrection Workbench — Give abandoned software a second life.**
 
-Give abandoned software a second life.
-
-REPOSOUL is a command-line tool that helps developers discover abandoned open-source repositories, assess their technical and community condition, and plan their revival.
+REPOSOUL is an AI-powered open-source resurrection workbench combining a Next.js web workbench, a TypeScript CLI, and a Model Context Protocol (MCP) server for Kiro IDE. Discover abandoned GitHub repositories, inspect their technical health and abandonment signals, generate structured revival blueprints, and revive them inside isolated local workspaces.
 
 ---
 
-## Overview
+## Problem Statement
 
-Millions of open-source repositories go unmaintained each year. Projects that once solved real problems — with active communities, working codebases, and significant adoption — stop receiving updates and gradually become unusable. Finding which of these projects are worth reviving, and understanding the effort involved, is currently an unsystematic process.
-
-REPOSOUL addresses this by providing:
-
-- Automated discovery of abandoned repositories on GitHub
-- Quantitative scoring for abandonment likelihood and revival feasibility
-- Dependency health analysis across multiple languages and ecosystems
-- Fork ecosystem analysis to identify active community continuations
-- Machine learning-enhanced scoring when trained models are available
-- Technical debt quantification for organizations and individual repositories
+Millions of useful open-source repositories quietly stop receiving commits each year. Maintainers move on, dependencies drift, and issues pile up. Finding which abandoned projects are worth reviving — and planning the engineering work required — is usually ad-hoc guesswork. REPOSOUL turns repository discovery, technical autopsy, revival planning, workspace setup, validation, and PR preparation into a structured workbench.
 
 ---
 
-## Features
+## Core Capabilities
 
-| Feature | Description | Status |
-|---|---|---|
-| Repository discovery | Search GitHub by language, stars, activity date, and category | Implemented |
-| Abandonment scoring | 0–100 rule-based score derived from commit activity, issue metrics, and maintenance signals | Implemented |
-| Revival potential | 0–100 feasibility score based on stars, forks, license, complexity, and language health | Implemented |
-| Community analysis | Issue response time, contributor count, engagement metrics | Implemented |
-| Dependency analysis | JavaScript/TypeScript (npm), Python (PyPI), Rust (crates.io), Go (proxy), Java (Maven) | Implemented |
-| Fork analysis | Fork activity, divergence from origin, maintainer responsiveness | Implemented |
-| Organization scanning | Per-organization scans with tech-debt cost, time, security, and business-impact metrics | Implemented |
-| ML scoring layer | In-process linear and logistic regression, blended with rule-based scores | Implemented (models require training) |
-| Revival blueprint | Structured revival plan with effort estimate, risk register, action items, and dependency upgrades | Implemented |
-| Output formats | Table, JSON, Markdown, plain text | Implemented |
+- **The Graveyard (Discovery):** Natural-language and structured GitHub search with optional Groq AI query parsing, deterministic 256-dim embeddings, hybrid ranking, sorting, and tombstone presentation.
+- **The Autopsy Room (Investigation):** Multi-signal scoring (`abandonmentScore`, `revivalPotential`, `communityEngagement`, `marketRelevance`), issue cadence, and multi-ecosystem dependency analysis (npm, PyPI, crates.io, Go proxy, Maven Central).
+- **The Blueprint (Revival Planning):** Prioritized action checklists, risk registers, effort/team estimates, and dependency upgrade targets.
+- **Resurrection Chambers (Local Agent / CLI):** Isolated shallow git clones, live `chokidar` file monitoring via SSE, git diff inspection, and direct Kiro IDE launching.
+- **Trial by Fire & Release:** Structural and real subprocess validation (`build`, `test`, `lint`, `npm audit`, `eslint`) plus automated contribution reports and PR Markdown drafts.
+- **Soul Companion & Atmosphere Engine:** State-driven `SoulMascot` (`idle`, `detective`, `analyst`, `architect`, `resurrection`, `technician`, `guardian`, `victory`, `broken`, `sleeping`), `halloween.js` + Flying Witch & Top-Down Spider layers, `Calm` / `Haunted` / `Nightmare` presets, Lenis smooth scrolling, and configurable Web Haptics.
 
 ---
 
-## Prerequisites
+## Architecture Overview
 
-- Node.js 18 or later
-- npm 9 or later
-- A GitHub personal access token (recommended — raises rate limit from 60 to 5,000 requests per hour)
+REPOSOUL separates **cloud-runnable discovery/planning** from **local-machine workspace execution**:
+
+```text
+┌──────────────────────────────────────────────────────────────────────────┐
+│ Hosted Web Workbench (`web/` — Vercel-compatible Node.js runtime)        │
+│ • Marketing Landing (/), Crypt (/dashboard), Graveyard (/discover)       │
+│ • Autopsy (/investigate/*), Blueprint (/blueprint/*), Setup, Control Room│
+│ • Cloud APIs: /api/search, /api/ai-search, /api/analyze, /api/blueprint  │
+└──────────────────────────────────┬───────────────────────────────────────┘
+                                   │ GitHub REST + Groq API (per-request)
+┌──────────────────────────────────▼───────────────────────────────────────┐
+│ Local REPOSOUL Agent (`src/` -> `dist/` + local `web/` server)           │
+│ • CLI (`reposoul`) & 12-tool MCP Server (`dist/mcp/server.js` for Kiro)  │
+│ • Local-only APIs: /api/setup/check, /api/workspaces/** (503 on Vercel)  │
+│ • simple-git clones, chokidar SSE file watcher, validation subprocesses  │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+See [System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) for full details.
 
 ---
 
-## Installation
+## Technology Stack
 
-### From source
+| Layer | Technology |
+|---|---|
+| Core CLI & Services | TypeScript 5.9 (strict CommonJS), Node.js 18+ / 20 LTS, Commander 14, Axios, `simple-git`, `chokidar`, `groq-sdk` |
+| Web Dashboard (`web/`) | Next.js 16.4.6 (App Router), React 19, TypeScript, Tailwind CSS v3, Clerk (`@clerk/nextjs`) |
+| Motion & Atmosphere | `framer-motion`, `lenis`, `halloween.js`, `lucide-react` |
+| Testing & Quality | Vitest 3 (`489` unit tests), ESLint 9, Prettier 3 |
 
+---
+
+## Quick Start
+
+### 1. Prerequisites
+- **Node.js 18+** (Node `20` recommended; see [`.nvmrc`](.nvmrc))
+- **Git**
+- **GitHub Personal Access Token** (`public_repo` scope recommended to raise API quota from 60 to 5,000 req/hr)
+- **Kiro IDE** (optional, for automated workspace launch and MCP tools)
+
+### 2. Install & Build Core Services
 ```bash
 git clone https://github.com/TejasRawool186/Reposoul.git
 cd Reposoul
-npm install
+npm ci
 npm run build
 ```
 
-### Global installation (optional)
-
+### 3. Configure Environment
 ```bash
-npm link
-reposoul --version
+cp .env.example .env
+cp web/.env.example web/.env.local
 ```
+Fill in your Clerk keys (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`) and optional `GITHUB_TOKEN` / `GROQ_API_KEY`. See [Environment Variables](docs/deployment/ENVIRONMENT_VARIABLES.md).
 
----
-
-## Configuration
-
-### GitHub token
-
-Create a token at [github.com/settings/tokens](https://github.com/settings/tokens).
-
-Required scope:
-- `public_repo` for public repository analysis
-- `repo` for private repository scanning
-
-Create a `.env` file in the project root:
-
-```
-GITHUB_TOKEN=your_token_here
-```
-
-REPOSOUL loads the token from the current working directory first, then from the installation root. The `.env` file is never committed — it is excluded by `.gitignore`.
-
-For OAuth tokens (GitHub Apps, enterprise):
-
-```
-GITHUB_OAUTH_TOKEN=your_oauth_token_here
-```
-
-See [setup-token.md](setup-token.md) for detailed token configuration options.
-
----
-
-## Usage
-
-### Repository discovery
-
-```bash
-# Search for abandoned TypeScript repositories
-reposoul hunt --language typescript --min-stars 100 --pushed-before 2022-01-01
-
-# Filter by category
-reposoul hunt --category cli-tool --min-stars 50 --pushed-before 2023-01-01 --limit 10
-
-# Output as JSON
-reposoul hunt --language rust --min-stars 200 --output json
-```
-
-### Single repository analysis
-
-```bash
-reposoul analyze owner/repository-name
-reposoul analyze owner/repository-name --output markdown
-reposoul analyze owner/repository-name --ml-enhanced
-```
-
-### Fork analysis
-
-```bash
-reposoul forks owner/repository-name --max-forks 20
-reposoul forks owner/repository-name --sort activity --output markdown
-```
-
-### Organization scanning
-
-```bash
-reposoul scan your-organization --max-repos 50 --min-stars 100
-reposoul scan your-organization --output markdown > report.md
-reposoul scan-multi org1,org2,org3 --max-repos 20
-```
-
-### Revival blueprint
-
-```bash
-# Generate a blueprint (Markdown to stdout)
-reposoul blueprint owner/repository-name
-
-# Generate blueprint as JSON
-reposoul blueprint owner/repository-name --output json
-
-# Include dependency and fork analysis
-reposoul blueprint owner/repository-name --include-deps --include-forks
-
-# Save to file
-reposoul blueprint owner/repository-name --file my-blueprint.md
-
-# Full report saved to owner-repo-report.md
-reposoul report owner/repository-name
-
-# Report with full analysis
-reposoul report owner/repository-name --include-deps --include-forks --ml-enhanced
-```
-
-### ML-enhanced scoring
-
-```bash
-# Train models first
-reposoul train --sample-size 200
-
-# Check model status
-reposoul ml-info
-
-# Use ML scoring
-reposoul hunt --language typescript --ml-enhanced --ml-confidence 0.8
-reposoul analyze owner/repo --ml-enhanced
-```
-
-### Utilities
-
-```bash
-# List supported languages for dependency analysis
-reposoul languages
-
-# Check GitHub API rate limit
-reposoul rate-limit
-
-# Help
-reposoul --help
-reposoul hunt --help
-```
-
----
-
-## Command reference
-
-| Command | Purpose |
-|---|---|
-| `hunt` | Search GitHub for abandoned repositories |
-| `analyze` | Analyze a single repository |
-| `forks` | Analyze the fork ecosystem of a repository |
-| `blueprint` | Generate a structured revival blueprint |
-| `report` | Generate a comprehensive revival report (saves to file) |
-| `workspace` | Generate a Kiro IDE workspace scaffold |
-| `validate` | Validate a repository against revival standards |
-| `train` | Train ML models on repository data |
-| `scan` | Scan all repositories for an organization or user |
-| `scan-multi` | Compare multiple organizations |
-| `languages` | List supported dependency-analysis languages |
-| `ml-info` | Display ML model status and accuracy |
-| `rate-limit` | Check GitHub API rate limit |
-
----
-
-## Score interpretation
-
-### Abandonment score (0–100)
-
-| Range | Interpretation |
-|---|---|
-| 0–30 | Active — maintained project |
-| 31–60 | At risk — showing signs of reduced activity |
-| 61–80 | Likely abandoned |
-| 81–100 | Definitively abandoned |
-
-### Revival potential (0–100)
-
-| Range | Interpretation |
-|---|---|
-| 0–30 | Poor candidate |
-| 31–60 | Moderate potential |
-| 61–80 | Good candidate |
-| 81–100 | Strong revival opportunity |
-
----
-
-## Architecture
-
-```
-src/
-├── cli.ts                          Entry point — Commander CLI, all commands and formatters
-├── reposoul.ts                     ReposoulHunter — orchestrates search, analysis, ML, and blueprints
-├── index.ts                        Library exports
-├── types/
-│   └── index.ts                    Shared interfaces and design tokens
-└── services/
-    ├── github.ts                   GitHub REST API client (axios)
-    ├── analyzer.ts                 Rule-based repository scoring
-    ├── dependency-analyzer.ts      npm dependency health and language dispatch
-    ├── multi-language-analyzer.ts  Language detection and routing
-    ├── fork-analyzer.ts            Fork ecosystem comparison
-    ├── ml-trainer.ts               In-process ML training and model persistence
-    ├── ml-predictor.ts             Model loading, prediction, and score blending
-    ├── organization-scanner.ts     Organization scans and tech-debt metrics
-    ├── blueprint-generator.ts      Revival blueprint generation (pure transformation)
-    ├── blueprint-formatter.ts      Blueprint output formatting (json/markdown/text/report)
-    └── language-analyzers/
-        ├── python-analyzer.ts      PyPI and OSV vulnerability data
-        ├── rust-analyzer.ts        crates.io and RustSec
-        ├── go-analyzer.ts          Go module proxy
-        └── java-analyzer.ts        Maven Central
-```
-
-### Data flow
-
-```
-CLI input
-  └─ ReposoulHunter
-       ├─ GitHubService — search and fetch repository data
-       ├─ RepositoryAnalyzer — scoring pipeline
-       │    ├─ DependencyAnalyzer — dependency health
-       │    └─ MLPredictor — optional ML enhancement
-       └─ Output (table / JSON / Markdown)
-```
-
----
-
-## Technology stack
-
-| Component | Technology |
-|---|---|
-| Runtime | Node.js 18+ |
-| Language | TypeScript 5.x (strict, CommonJS) |
-| CLI framework | Commander 14 |
-| HTTP client | Axios 1.21+ |
-| Terminal output | Chalk 4, Ora 5 |
-| Configuration | dotenv 16 |
-| ML | In-process linear and logistic regression (no external service) |
-| Test framework | Vitest 3.x |
-| Linter | ESLint 9 with TypeScript ESLint |
-| Formatter | Prettier 3 |
-
----
-
-## Development
-
-```bash
-# Install dependencies
-npm install
-
-# Build
-npm run build
-
-# Run in development mode (ts-node, no build required)
-npm run dev
-
-# Type-check without emitting
-npm run typecheck
-
-# Run tests
-npm test
-
-# Run tests with coverage
-npm run test:coverage
-
-# Lint
-npm run lint
-
-# Watch mode
-npm run test:watch
-```
-
-### Project structure conventions
-
-- One exported class per service file
-- All shared TypeScript interfaces in `src/types/index.ts`
-- Design tokens in `assets/theme-tokens.json` and `src/types/index.ts`
-- Phase reports and audit documents in `reports/`
-- Brand assets in `assets/`
-- ML data in `data/`
-
----
-
-## Testing
-
-The project uses Vitest with V8 coverage. Run:
-
-```bash
-npm test                # single-pass run
-npm run test:coverage   # with coverage report
-```
-
-Current coverage baseline: ~42% lines, ~69% branches, ~61% functions.
-
-The test suite mocks all external API calls. No real GitHub credentials or network access are required to run tests.
-
----
-
-## Roadmap
-
-- [x] Repository discovery and scoring engine
-- [x] Multi-language dependency analysis
-- [x] Fork ecosystem analysis
-- [x] ML scoring layer
-- [x] Organization scanning with tech-debt metrics
-- [x] Vitest test suite and GitHub Actions CI
-- [x] Revival blueprint generator (`blueprint`, `report` commands)
-- [x] Web dashboard (Next.js, dark theme, three-page UI)
-- [x] Kiro IDE MCP integration (`workspace`, `validate` commands, MCP server)
-
----
-
-## Kiro IDE integration (MCP)
-
-REPOSOUL exposes a Model Context Protocol (MCP) server so Kiro IDE agents can call REPOSOUL tools directly.
-
-### Setup
-
-1. Build the project: `npm run build` in the root
-2. Set `GITHUB_TOKEN` in your environment or `.env` file
-3. The `.kiro/settings/mcp.json` file is already configured — Kiro will auto-detect it
-
-### Available MCP tools
-
-| Tool | Description |
-|---|---|
-| `search_repositories` | Search GitHub for abandoned repositories |
-| `analyze_repository` | Full analysis — scores, recommendations |
-| `generate_blueprint` | Revival blueprint (json, markdown, or text) |
-| `analyze_forks` | Fork ecosystem comparison |
-| `get_rate_limit` | GitHub API quota status |
-
-### Workspace and validation commands
-
-```bash
-# Generate a Kiro-ready workspace scaffold
-reposoul workspace owner/repository-name
-
-# Validate revival readiness
-reposoul validate owner/repository-name
-reposoul validate owner/repository-name --strict   # exit 1 on high-severity failures
-```
-
----
-
-## Web dashboard
-
-REPOSOUL includes a Next.js web dashboard in the `web/` directory.
-
-### Prerequisites
-
-- Node.js 18+
-- The CLI project must be built first: `npm run build` in the root
-
-### Running the dashboard
-
+### 4. Run the Web Workbench Locally
 ```bash
 cd web
-npm install
-npm run dev        # development — http://localhost:3000
-npm run build      # production build
-npm start          # production server
+npm ci
+npm run dev
 ```
-
-### Dashboard pages
-
-| Page | URL | Description |
-|---|---|---|
-| Discover | `/` | Search for abandoned repositories with language, stars, and date filters |
-| AI Search | `/discover` | Natural language semantic search powered by Groq AI |
-| Investigate | `/investigate/<owner>/<repo>` | Full analysis view with score rings, metrics, and recommendations |
-| Blueprint | `/blueprint/<owner>/<repo>` | Revival blueprint with risk register, action checklist, effort estimate |
-| Workspaces | `/workspaces` | List all registered revival workspaces |
-| Workspace detail | `/workspaces/<id>` | 6-tab workspace view: Overview, Files, Git, Validation, Events, Release |
-| Validate | `/workspaces/<id>/validate` | Run structural and subprocess validation checks |
-| Release | `/workspaces/<id>/release` | Contribution report and PR draft generator |
-| Settings | `/settings` | Configure GitHub token, Groq API key, workspace directory |
-
-### GitHub token
-
-Enter your GitHub token in the header to raise the rate limit from 60 to 5,000 requests per hour. The token is held in browser `sessionStorage` only — it is never sent to any external server.
+Open `http://localhost:3000` and visit `/setup` (**The Ritual**) to verify Node, Git, tokens, and Kiro readiness.
 
 ---
 
-## Platform features (Phases 1–8)
-
-### AI Semantic Discovery (Phase 1)
-
-The `/discover` page accepts natural language queries. Under the hood:
-
-1. `QueryUnderstandingService` interprets the query with Groq LLM (falls back to regex)
-2. `EmbeddingService` generates text embeddings via `nomic-embed-text-v1_5` (falls back to 256-dim bag-of-words)
-3. `RepositoryRanker` applies hybrid scoring: 35% semantic + 30% abandonment + 25% revival + 10% tech opportunity
-4. `SemanticDiscoveryService` orchestrates the full pipeline
-
-Set `GROQ_API_KEY` in your `.env` to enable AI features. Without it, deterministic fallbacks keep all functionality working.
-
-### Workspace Manager (Phase 2)
+## Local Agent & CLI Setup
 
 ```bash
-# Prepare a workspace (clones repo + generates blueprint)
+# Optional: link `reposoul` and `reposoul-mcp` globally
+npm link
+
+# Discover, investigate, plan, and create a local workspace
+reposoul hunt --language typescript --min-stars 100
+reposoul analyze owner/repo
+reposoul blueprint owner/repo
 reposoul workspace owner/repo
-
-# Blueprint files only (no clone)
-reposoul workspace owner/repo --no-clone
-
-# Full history clone
-reposoul workspace owner/repo --full-clone
-
-# Reuse an existing blueprint
-reposoul workspace owner/repo --blueprint-file ./blueprint.json
-```
-
-Workspaces are automatically registered in `~/.reposoul/workspaces.json`.
-
-### Live Monitoring (Phase 4)
-
-The dashboard workspace detail page streams live filesystem events via Server-Sent Events.
-Start the watcher from the Overview tab to see file changes, git status, and diff patches
-in real time — no polling required.
-
-### Validation Center (Phase 7)
-
-```bash
-# CLI validation (5 static checks)
 reposoul validate owner/repo
 ```
 
-The dashboard Validation Center (`/workspaces/<id>/validate`) adds:
-- Project-type detection (node/rust/go/java/python)
-- Structural checks: clone present, .git, README, LICENSE, no merge conflicts
-- Subprocess checks: build, test, lint (opt-in with explicit approval)
+See [Local Agent Deployment](docs/deployment/LOCAL_AGENT_DEPLOYMENT.md) and [CLI Examples](docs/guides/CLI_EXAMPLES.md).
 
-### MCP Integration (Phases 5–6)
+---
 
-REPOSOUL exposes 12 tools to Kiro IDE via the MCP server:
+## Kiro IDE & MCP Configuration
 
-| Tool | Description |
-|---|---|
-| `search_repositories` | Search GitHub for abandoned repositories |
-| `analyze_repository` | Full analysis — scores and recommendations |
-| `generate_blueprint` | Revival blueprint (json/markdown/text) |
-| `analyze_forks` | Fork ecosystem comparison |
-| `get_rate_limit` | GitHub API quota check |
-| `list_workspaces` | List registered workspaces |
-| `get_workspace_status` | Git + filesystem status snapshot |
-| `report_task_started` | Publish task-started event |
-| `report_task_progress` | Publish progress update |
-| `report_task_completed` | Publish task-completed event |
-| `report_task_failed` | Publish task-failure event |
-| `report_validation_result` | Run or record validation checks |
+REPOSOUL ships `.kiro/settings/mcp.json` exposing 12 MCP tools over stdio JSON-RPC (`dist/mcp/server.js`). Build root `dist/` first (`npm run build`) and ensure `GITHUB_TOKEN` is available in your environment. Full guide: [Kiro Setup](docs/setup/KIRO_SETUP.md).
 
-Configure in `.kiro/settings/mcp.json`:
+---
 
-```json
-{
-  "mcpServers": {
-    "reposoul": {
-      "command": "node",
-      "args": ["dist/mcp/server.js"],
-      "env": { "GITHUB_TOKEN": "${env:GITHUB_TOKEN}" }
-    }
-  }
-}
+## Development & Testing Commands
+
+```bash
+# Root CLI & core services
+npm run typecheck      # tsc --noEmit
+npm run lint           # eslint src tests --ext .ts
+npm run build          # compile src/ -> dist/
+npm test               # run all 22 Vitest suites (489 tests)
+npm run test:coverage  # V8 coverage report
+
+# Web dashboard (`cd web`)
+npm run typecheck      # tsc --noEmit
+npm run build          # next build --webpack
+npm run dev            # local Next.js dev server on :3000
 ```
 
-### Complete CLI command reference
+---
 
-| Command | Description |
-|---|---|
-| `reposoul hunt` | Search for abandoned repositories |
-| `reposoul analyze <repo>` | Deep analysis of a single repository |
-| `reposoul forks <repo>` | Fork ecosystem analysis |
-| `reposoul blueprint <repo>` | Generate a revival blueprint |
-| `reposoul report <repo>` | Save a Markdown report to disk |
-| `reposoul workspace <repo>` | Prepare a Kiro IDE workspace (clone + blueprint) |
-| `reposoul validate <repo>` | Run revival-readiness checks |
-| `reposoul scan <org>` | Scan an organization for tech debt |
-| `reposoul scan-multi <org1> <org2>` | Multi-org comparative scan |
-| `reposoul train` | Train the ML scoring model |
-| `reposoul ml-info` | Show trained model status |
-| `reposoul languages` | List supported language analyzers |
-| `reposoul rate-limit` | Check GitHub API quota |
+## Vercel Deployment
+
+The web dashboard (`web/`) can be deployed to Vercel with **Root Directory set to `web`** using the included [`web/vercel.json`](web/vercel.json). Cloud discovery, investigation, blueprint generation, and remote validation work on Vercel; local workspace cloning, live file watching, Kiro launching, and local subprocess validation require running the Local REPOSOUL Agent on your machine. See [Vercel Deployment Guide](docs/deployment/VERCEL_DEPLOYMENT.md) and [Production Readiness Checklist](docs/PRODUCTION_READINESS_CHECKLIST.md).
 
 ---
 
-## Contributing
+## Security & Privacy
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+- Credentials (`GITHUB_TOKEN`, `GROQ_API_KEY`, `CLERK_SECRET_KEY`) are never exposed via `NEXT_PUBLIC_*` variables or committed to Git.
+- Browser-entered GitHub tokens remain in `sessionStorage`; Groq keys remain in `localStorage` and are forwarded per AI search request without server-side persistence.
+- Cloned repositories are treated as untrusted: no lifecycle scripts are auto-executed, subprocesses use `execFile` with argument arrays and timeouts, and paths are validated.
 
-Before submitting a pull request:
-
-1. Run `npm run build` — must pass with zero errors
-2. Run `npm test` — all tests must pass
-3. Run `npm run typecheck` — zero TypeScript errors
-4. Add tests for new behavior
+See [Security Overview](docs/security/SECURITY_OVERVIEW.md) and [Credential Handling](docs/security/CREDENTIAL_HANDLING.md).
 
 ---
 
-## License
+## Documentation Index
 
-MIT — see [LICENSE](LICENSE).
+All project documentation is organized in [`docs/`](docs/README.md):
+- [Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md)
+- [Development Setup](docs/setup/DEVELOPMENT_SETUP.md) · [GitHub Setup](docs/setup/GITHUB_SETUP.md) · [Kiro & MCP Setup](docs/setup/KIRO_SETUP.md)
+- [Vercel Deployment](docs/deployment/VERCEL_DEPLOYMENT.md) · [Local Agent](docs/deployment/LOCAL_AGENT_DEPLOYMENT.md) · [Environment Variables](docs/deployment/ENVIRONMENT_VARIABLES.md)
+- [Troubleshooting](docs/guides/TROUBLESHOOTING.md) · [Contributing](docs/guides/CONTRIBUTING.md)
+- [Audit & Phase Reports](docs/reports/PRODUCTION_CLEANUP_REPORT.md)
+
+---
+
+## License & Attribution
+
+Released under the [MIT License](LICENSE). Third-party notices and visual/library attributions are preserved in [NOTICE.md](NOTICE.md).

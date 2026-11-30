@@ -36,3 +36,4 @@ Derived frame-0 transparent static stills (`web/public/mascot/static/soul-*.png`
 2. **github-graveyard** (`lassiecoder`) — Courtesy attribution for tombstone layout and CSS pattern inspiration.
 3. **halloween.js** (`rogulia`, `^1.0.3`) — Full MIT License text preserved (`Copyright (c) 2026 Iurii Rogulia`).
 4. **lenis** (MIT), **framer-motion** (MIT), **lucide-react** (ISC) — Recorded in `NOTICE.md`.
+

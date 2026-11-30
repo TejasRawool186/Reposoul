@@ -87,20 +87,15 @@ test: add unit tests for abandonment-score calculation
 
 ## 🧪 Testing
 
-**No test suite exists yet.** This is a known gap. The first priority for Phase 2 is establishing a test framework.
-
-### Planned approach
-
-- Unit tests: [Vitest](https://vitest.dev/) for scoring logic, parsers, and feature extraction
-- Integration tests: GitHub API calls mocked with [MSW](https://mswjs.io/) or Axios adapter
-- E2E: single CLI command run against a fixed known repository
-
-If you want to help bootstrap the test suite, that is the most valuable Phase 2 contribution.
+REPOSOUL uses [Vitest](https://vitest.dev/) with mocked external GitHub/Groq APIs so tests run fast and deterministically without network credentials.
 
 ### Running tests
 
 ```bash
-npm test    # currently: prints a note and exits 0
+npm test              # run all unit tests (22 files, 489 tests)
+npm run test:coverage # run with V8 coverage report
+npm run typecheck     # TypeScript check
+npm run lint          # ESLint check
 ```
 
 ## 🌐 Branch strategy
@@ -156,7 +151,7 @@ data/                           # ML models and training data
 
 ## ⚖️ Licensing
 
-REPOSOUL is MIT licensed. By contributing you agree your contributions are released under the same license. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+REPOSOUL is MIT licensed. By contributing you agree your contributions are released under the same license. See [LICENSE](../../LICENSE) and [NOTICE.md](../../NOTICE.md).
 
 ## 🤝 Code of conduct
 

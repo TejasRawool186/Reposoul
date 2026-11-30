@@ -24,8 +24,12 @@ Started compiled production server (`node node_modules/next/dist/bin/next start 
 
 | Endpoint / Asset | HTTP Status | Size (bytes) | Notes |
 |---|---|---|---|
-| `GET /` | `200` | 42,958 | Landing page |
-| `GET /landing` | `200` | 43,621 | Standalone landing route |
+| `GET /` | `200` | 42,964 | Landing page (post witch & spider integration) |
+| `GET /landing` | `200` | 43,627 | Standalone landing route |
+| `GET /mascot/haunted-witch.gif` | `200` | 251,513 | Flying Witch animated GIF (`437×399`, transparent) |
+| `GET /mascot/haunted-spider-topview.gif` | `200` | 244,352 | Top-down Hanging Spider animated GIF (`437×399`, transparent) |
+| `GET /mascot/static/haunted-witch.png` | `200` | 52,702 | Frame-0 transparent static fallback |
+| `GET /mascot/static/haunted-spider-topview.png` | `200` | 56,715 | Frame-0 transparent static fallback |
 | `GET /discover` | `200` | 16,170 | The Graveyard discovery page |
 | `GET /setup` | `200` | 15,994 | The Ritual setup wizard |
 | `GET /api/setup/check` | `200` | 1,013 | Environment dependency check API |
@@ -59,3 +63,4 @@ Started compiled production server (`node node_modules/next/dist/bin/next start 
 - **Pointer-event safety:** `AtmosphereProvider` overlays use `pointer-events-none` and `z-[5]`; `halloween.js` uses `pointer-events: none` and `--halloween-page-z-index: 15`, keeping all workbench controls, dialogs (`z-50`), and topbar (`z-40`) unobstructed.
 - **Nested scrolling:** Lenis is scoped strictly to `/`, `/landing`, and `/setup` and explicitly ignores `pre`, `code`, `table`, `[role="dialog"]`, `[data-lenis-prevent]`, and scrollable `.overflow-y-auto` / `.overflow-x-auto` containers.
 - **Responsive & interactive browser testing:** Authenticated Clerk-gated routes (`/dashboard`, `/investigate/*`, `/blueprint/*`, `/workspaces/*`, `/settings`) were verified via TypeScript compilation and `next build` static/dynamic route generation; interactive headless-browser Playwright E2E clicking through OAuth-protected routes was not executed (no Playwright suite is configured in the repository).
+

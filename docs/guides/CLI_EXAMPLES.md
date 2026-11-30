@@ -127,7 +127,7 @@ reposoul hunt --language typescript --include-private --min-stars 1
 reposoul scan your-org --include-private --max-repos 20
 ```
 
-See [setup-token.md](setup-token.md) for token scope details.
+See [GITHUB_SETUP.md](../setup/GITHUB_SETUP.md) for token scope details.
 
 ## OAuth token examples
 

@@ -40,7 +40,7 @@ For global use, put your token in the installation root:
 GITHUB_TOKEN=ghp_your_token_here
 ```
 
-This gives you 5,000 API requests per hour instead of 60. See [setup-token.md](setup-token.md) for details.
+This gives you 5,000 API requests per hour instead of 60. See [GITHUB_SETUP.md](GITHUB_SETUP.md) for details.
 
 ## Updating after a source change
 
