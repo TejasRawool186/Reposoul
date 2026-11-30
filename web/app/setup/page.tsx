@@ -1,353 +1,36 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import {
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Check,
+  RefreshCw,
+} from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
+import { SoulMascot } from '@/components/SoulMascot';
+import { PageEnter } from '@/components/MotionPrimitives';
 import { useToken } from '@/lib/token-context';
+import { triggerHaptic } from '@/lib/haptics';
 
 type StepId = 'environment' | 'github' | 'ai' | 'workspace' | 'kiro' | 'ready';
 
 const STEPS: { id: StepId; label: string }[] = [
-  { id: 'environment', label: 'Environment' },
-  { id: 'github',      label: 'GitHub'      },
-  { id: 'ai',          label: 'AI Provider' },
-  { id: 'workspace',   label: 'Workspace'   },
-  { id: 'kiro',        label: 'Kiro & MCP'  },
-  { id: 'ready',       label: 'Ready'       },
+  { id: 'environment', label: '1. Environment' },
+  { id: 'github',      label: '2. GitHub'      },
+  { id: 'ai',          label: '3. AI Provider' },
+  { id: 'workspace',   label: '4. Workspace'   },
+  { id: 'kiro',        label: '5. Kiro & MCP'  },
+  { id: 'ready',       label: '6. Readiness'   },
 ];
 
-function StatusDot({ status }: { status: string }) {
-  const cls =
-    status === 'ok'               ? 'bg-success' :
-    status === 'needs-update'     ? 'bg-warning' :
-    status === 'missing'          ? 'bg-error'   :
-    status === 'optional-missing' ? 'bg-text-muted' : 'bg-text-muted';
-  return <span className={`h-2.5 w-2.5 rounded-full flex-shrink-0 ${cls}`} />;
-}
-
-function CheckRow({ label, status, detail, instructions, required }: {
-  label: string; status: string; detail: string; instructions: string; required: boolean;
-}) {
-  const icon = status === 'ok' ? '✓' : status === 'needs-update' ? '!' : status === 'missing' ? '✗' : '·';
-  const color = status === 'ok' ? 'text-success' : status === 'needs-update' ? 'text-warning' :
-    status === 'missing' ? 'text-error' : 'text-text-muted';
-
-  return (
-    <div className="flex items-start gap-3 py-3 border-b border-border last:border-0">
-      <span className={`font-bold text-sm flex-shrink-0 mt-0.5 w-4 ${color}`}>{icon}</span>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-text-primary">{label}</span>
-          {!required && <span className="text-xs text-text-muted">(optional)</span>}
-        </div>
-        <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">{detail}</p>
-        {status !== 'ok' && (
-          <p className="text-xs text-text-muted mt-1 leading-relaxed">{instructions}</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export default function SetupPage() {
-  const { token, setToken, hasToken } = useToken();
-
-  const [step, setStep]           = useState<StepId>('environment');
-  const [envChecks, setEnvChecks] = useState<any>(null);
-  const [envLoading, setEnvLoading] = useState(false);
-  const [ghDraft, setGhDraft]     = useState('');
-  const [ghTesting, setGhTesting] = useState(false);
-  const [ghResult, setGhResult]   = useState<string | null>(null);
-  const [groqKey, setGroqKey]     = useState('');
-  const [groqDraft, setGroqDraft] = useState('');
-  const [wsDir, setWsDir]         = useState('');
-  const [wsDraft, setWsDraft]     = useState('');
-
-  useEffect(() => {
-    setGroqKey(localStorage.getItem('reposoul:groq-api-key') ?? '');
-    setWsDir(localStorage.getItem('reposoul:workspace-dir') ?? '');
-  }, []);
-
-  async function runEnvCheck() {
-    setEnvLoading(true);
-    try {
-      const res  = await fetch('/api/setup/check');
-      const data = await res.json();
-      setEnvChecks(data);
-    } catch { setEnvChecks({ error: 'Could not reach /api/setup/check' }); }
-    finally { setEnvLoading(false); }
-  }
-
-  useEffect(() => { if (step === 'environment') runEnvCheck(); }, [step]);
-
-  async function testGitHub() {
-    const t = ghDraft.trim() || token;
-    if (!t) return;
-    setGhTesting(true); setGhResult(null);
-    try {
-      const res = await fetch('https://api.github.com/rate_limit', {
-        headers: { Authorization: `Bearer ${t}`, 'User-Agent': 'REPOSOUL' },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setGhResult(`Connected — ${data.rate?.remaining ?? '?'} / ${data.rate?.limit ?? '?'} requests remaining`);
-        if (ghDraft.trim()) setToken(ghDraft.trim());
-      } else {
-        setGhResult(`Error ${res.status}: ${res.statusText}`);
-      }
-    } catch (e: any) {
-      setGhResult(`Connection failed: ${e.message}`);
-    } finally { setGhTesting(false); }
-  }
-
-  function saveGroq() {
-    const k = groqDraft.trim();
-    if (k) { localStorage.setItem('reposoul:groq-api-key', k); setGroqKey(k); setGroqDraft(''); }
-  }
-
-  function saveWsDir() {
-    const d = wsDraft.trim();
-    localStorage.setItem('reposoul:workspace-dir', d); setWsDir(d); setWsDraft('');
-  }
-
-  const stepIdx = STEPS.findIndex(s => s.id === step);
-
-  return (
-    <div className="flex flex-col gap-6 max-w-2xl animate-fade-in">
-      {/* Header */}
-      <div>
-        <h1 className="text-xl font-bold text-text-primary">Setup Guide</h1>
-        <p className="text-xs text-text-muted mt-0.5">
-          Configure REPOSOUL step by step. You can revisit any step at any time from <Link href="/settings" className="text-primary hover:underline">Settings</Link>.
-        </p>
-      </div>
-
-      {/* Step tabs */}
-      <div className="flex border-b border-border gap-1 overflow-x-auto">
-        {STEPS.map((s, i) => (
-          <button
-            key={s.id}
-            onClick={() => setStep(s.id)}
-            className={`px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors -mb-px ${
-              step === s.id
-                ? 'border-primary text-primary'
-                : i < stepIdx
-                  ? 'border-transparent text-success'
-                  : 'border-transparent text-text-muted hover:text-text-secondary'
-            }`}
-          >
-            {i < stepIdx ? '✓ ' : ''}{s.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Step 1: Environment ── */}
-      {step === 'environment' && (
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-text-secondary">
-            REPOSOUL checks your local environment for required dependencies.
-          </p>
-          {envLoading && <div className="flex justify-center py-8"><Spinner /></div>}
-          {envChecks?.error && (
-            <p className="text-sm text-error">{envChecks.error}</p>
-          )}
-          {envChecks && !envChecks.error && (
-            <div className="bg-surface border border-border rounded-lg px-4 divide-y divide-border">
-              {envChecks.checks?.map((c: any) => (
-                <CheckRow key={c.id} label={c.label} status={c.status} detail={c.detail}
-                  instructions={c.instructions} required={c.required} />
-              ))}
-            </div>
-          )}
-          <div className="flex gap-2 justify-between">
-            <Button variant="secondary" size="sm" onClick={runEnvCheck} disabled={envLoading}>Re-check</Button>
-            <Button size="sm" onClick={() => setStep('github')}>Next: GitHub →</Button>
-          </div>
-        </div>
-      )}
-
-      {/* ── Step 2: GitHub ── */}
-      {step === 'github' && (
-        <div className="flex flex-col gap-4">
-          <div className="bg-elevated border border-border rounded-lg p-4 text-xs text-text-secondary leading-relaxed">
-            <p className="font-semibold text-text-primary mb-1">Why GitHub access?</p>
-            <p>REPOSOUL uses the GitHub API to search repositories, fetch metadata, check activity, and retrieve dependency information. Without a token you are limited to 60 requests per hour (unauthenticated). With a token, the limit is 5,000 requests per hour.</p>
-            <p className="mt-2 font-semibold text-text-primary">Required scope</p>
-            <p>Create a classic token with <code className="bg-surface px-1 rounded">public_repo</code> scope (or no scopes for read-only public access). Never grant <code className="bg-surface px-1 rounded">repo:write</code> unless you intend to push branches.</p>
-            <p className="mt-2">Create a token at <a href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">github.com/settings/tokens</a>.</p>
-          </div>
-
-          <div>
-            <p className="text-xs font-medium text-text-secondary mb-1.5">Current status</p>
-            <div className="flex items-center gap-2">
-              <span className={`h-2 w-2 rounded-full ${hasToken ? 'bg-success' : 'bg-text-muted'}`} />
-              <span className="text-sm">{hasToken ? 'Token is set' : 'No token — 60 req/hr limit'}</span>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <label className="text-xs font-medium text-text-secondary">Enter token</label>
-            <div className="flex gap-2">
-              <input type="password" value={ghDraft} onChange={e => setGhDraft(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && testGitHub()}
-                placeholder="ghp_... or gho_..."
-                className="flex-1 bg-elevated border border-border rounded px-3 py-2 text-xs font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-primary transition-colors" />
-              <Button size="sm" onClick={testGitHub} loading={ghTesting} disabled={!ghDraft.trim() && !hasToken}>
-                Test & save
-              </Button>
-            </div>
-            {ghResult && (
-              <p className={`text-xs mt-1 ${ghResult.startsWith('Connected') ? 'text-success' : 'text-error'}`}>{ghResult}</p>
-            )}
-          </div>
-
-          <div className="flex gap-2 justify-between">
-            <Button variant="secondary" size="sm" onClick={() => setStep('environment')}>← Back</Button>
-            <Button size="sm" onClick={() => setStep('ai')}>Next: AI Provider →</Button>
-          </div>
-        </div>
-      )}
-
-      {/* ── Step 3: AI Provider ── */}
-      {step === 'ai' && (
-        <div className="flex flex-col gap-4">
-          <div className="bg-elevated border border-border rounded-lg p-4 text-xs text-text-secondary leading-relaxed">
-            <p className="font-semibold text-text-primary mb-1">AI-powered discovery (optional)</p>
-            <p>REPOSOUL uses Groq to interpret natural language search queries and generate text embeddings for semantic ranking. Without a Groq key, deterministic fallback search is used — all features remain functional.</p>
-            <p className="mt-2 font-semibold text-text-primary">Credential flow</p>
-            <p>Your Groq key is stored in browser <code className="bg-surface px-1 rounded">localStorage</code>. When you run an AI search, it is sent to the REPOSOUL server as a request header, used to call Groq, and is <strong className="text-text-primary">not stored server-side or logged</strong>.</p>
-            <p className="mt-2">Get a free key at <a href="https://console.groq.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">console.groq.com</a>.</p>
-          </div>
-
-          <div>
-            <p className="text-xs font-medium text-text-secondary mb-1.5">Current status</p>
-            <div className="flex items-center gap-2">
-              <span className={`h-2 w-2 rounded-full ${groqKey ? 'bg-success' : 'bg-text-muted'}`} />
-              <span className="text-sm">{groqKey ? 'Groq key is set — AI features active' : 'No key — deterministic fallback active'}</span>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <label className="text-xs font-medium text-text-secondary">Groq API key</label>
-            <div className="flex gap-2">
-              <input type="password" value={groqDraft} onChange={e => setGroqDraft(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && saveGroq()}
-                placeholder="gsk_..."
-                className="flex-1 bg-elevated border border-border rounded px-3 py-2 text-xs font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-primary transition-colors" />
-              <Button size="sm" onClick={saveGroq} disabled={!groqDraft.trim()}>Save</Button>
-            </div>
-          </div>
-
-          <div className="flex gap-2 justify-between">
-            <Button variant="secondary" size="sm" onClick={() => setStep('github')}>← Back</Button>
-            <Button size="sm" onClick={() => setStep('workspace')}>Next: Workspace →</Button>
-          </div>
-        </div>
-      )}
-
-      {/* ── Step 4: Workspace ── */}
-      {step === 'workspace' && (
-        <div className="flex flex-col gap-4">
-          <div className="bg-elevated border border-border rounded-lg p-4 text-xs text-text-secondary leading-relaxed">
-            <p className="font-semibold text-text-primary mb-1">Local workspaces</p>
-            <p>When you run <code className="bg-surface px-1 rounded font-mono">reposoul workspace owner/repo</code>, REPOSOUL clones the repository and creates a workspace directory on your local machine. Set a preferred directory here as a reminder — you configure the actual directory via the <code className="bg-surface px-1 rounded font-mono">REPOSOUL_WORKSPACE_DIR</code> environment variable in your shell.</p>
-            <p className="mt-2 font-semibold text-text-primary">Architecture note</p>
-            <p>REPOSOUL workspaces are local to your machine. The dashboard connects to the same machine where the development server runs. There is no remote file access or cloud workspace sync.</p>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <label className="text-xs font-medium text-text-secondary">Preferred workspace directory</label>
-            <div className="flex gap-2">
-              <input type="text" value={wsDraft || wsDir}
-                onChange={e => setWsDraft(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && saveWsDir()}
-                placeholder={wsDir || os_homedir_placeholder()}
-                className="flex-1 bg-elevated border border-border rounded px-3 py-2 text-xs font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-primary transition-colors" />
-              <Button size="sm" onClick={saveWsDir}>Save</Button>
-            </div>
-            {wsDir && <p className="text-xs text-success">Saved: {wsDir}</p>}
-          </div>
-
-          <div className="flex gap-2 justify-between">
-            <Button variant="secondary" size="sm" onClick={() => setStep('ai')}>← Back</Button>
-            <Button size="sm" onClick={() => setStep('kiro')}>Next: Kiro & MCP →</Button>
-          </div>
-        </div>
-      )}
-
-      {/* ── Step 5: Kiro & MCP ── */}
-      {step === 'kiro' && (
-        <div className="flex flex-col gap-4">
-          <div className="bg-elevated border border-border rounded-lg p-4 text-xs text-text-secondary leading-relaxed space-y-2">
-            <p className="font-semibold text-text-primary">What is MCP?</p>
-            <p>The Model Context Protocol (MCP) is an open protocol that lets AI agents like Kiro call tools in external applications. REPOSOUL exposes 12 MCP tools that Kiro uses to search repositories, manage workspaces, and report task progress.</p>
-            <p className="font-semibold text-text-primary mt-2">How to configure</p>
-            <p>Add this to <code className="bg-surface px-1 rounded">.kiro/settings/mcp.json</code> in your project (already present in this workspace):</p>
-            <pre className="bg-surface border border-border rounded p-3 font-mono text-text-primary overflow-x-auto text-xs mt-1">{mcpConfig}</pre>
-            <p className="font-semibold text-text-primary mt-2">How to verify</p>
-            <p>Open Kiro and check the MCP server panel. REPOSOUL tools should appear as <code className="bg-surface px-1 rounded">search_repositories</code>, <code className="bg-surface px-1 rounded">analyze_repository</code>, and 10 others.</p>
-            <p className="font-semibold text-text-primary mt-2">Opening a workspace</p>
-            <p>After running <code className="bg-surface px-1 rounded font-mono">reposoul workspace owner/repo</code>, go to the Workspaces page and click <strong className="text-text-primary">Open in Kiro</strong> to launch the workspace in Kiro IDE.</p>
-          </div>
-
-          <div className="flex gap-2 justify-between">
-            <Button variant="secondary" size="sm" onClick={() => setStep('workspace')}>← Back</Button>
-            <Button size="sm" onClick={() => setStep('ready')}>View readiness report →</Button>
-          </div>
-        </div>
-      )}
-
-      {/* ── Step 6: Ready ── */}
-      {step === 'ready' && (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3">
-            <ReadyItem label="Node.js 18+" done={envChecks?.checks?.find((c: any) => c.id === 'node')?.status === 'ok'} />
-            <ReadyItem label="Git installed" done={envChecks?.checks?.find((c: any) => c.id === 'git')?.status === 'ok'} />
-            <ReadyItem label="GitHub token" done={hasToken} />
-            <ReadyItem label="Groq AI key (optional)" done={!!groqKey} optional />
-            <ReadyItem label="Workspace directory configured" done={!!wsDir} optional />
-            <ReadyItem label="Kiro IDE (optional)" done={envChecks?.checks?.find((c: any) => c.id === 'kiro')?.status === 'ok'} optional />
-          </div>
-
-          <div className="bg-success/10 border border-success/30 rounded-lg p-4">
-            <p className="text-success font-semibold text-sm">Minimum requirements met</p>
-            <p className="text-xs text-text-muted mt-0.5">You can now discover, investigate, and analyse repositories. Workspace features require Git. AI features require a Groq key.</p>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <Link href="/"><Button>Start discovering</Button></Link>
-            <Link href="/discover"><Button variant="secondary">AI search</Button></Link>
-            <Link href="/workspaces"><Button variant="secondary">Workspaces</Button></Link>
-            <Link href="/settings"><Button variant="secondary">Settings</Button></Link>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ReadyItem({ label, done, optional }: { label: string; done?: boolean; optional?: boolean }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className={`font-bold ${done ? 'text-success' : optional ? 'text-text-muted' : 'text-warning'}`}>
-        {done ? '✓' : optional ? '·' : '○'}
-      </span>
-      <span className={`text-sm ${done ? 'text-text-primary' : 'text-text-muted'}`}>{label}</span>
-      {optional && !done && <span className="text-xs text-text-muted">(optional)</span>}
-    </div>
-  );
-}
-
-function os_homedir_placeholder(): string {
-  if (typeof window !== 'undefined') {
-    // Can't access os.homedir in the browser — provide a reasonable placeholder
-    return '~/reposoul/workspaces';
-  }
-  return '~/reposoul/workspaces';
-}
-
-const mcpConfig = `{
+const MCP_CONFIG = `{
   "mcpServers": {
     "reposoul": {
       "command": "node",
@@ -358,3 +41,559 @@ const mcpConfig = `{
     }
   }
 }`;
+
+function StepContextCard({
+  configures,
+  whyRequired,
+  needed,
+  howToObtain,
+  ifFails,
+}: {
+  configures: string;
+  whyRequired: string;
+  needed: string;
+  howToObtain: string;
+  ifFails: string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="bg-elevated/80 border border-border rounded-lg p-4 text-xs space-y-2">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div>
+          <span className="text-text-muted uppercase tracking-wider text-[10px]">What this configures</span>
+          <p className="text-text-primary mt-0.5 leading-relaxed">{configures}</p>
+        </div>
+        <div>
+          <span className="text-text-muted uppercase tracking-wider text-[10px]">Why it is required</span>
+          <p className="text-text-secondary mt-0.5 leading-relaxed">{whyRequired}</p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => {
+          triggerHaptic('tap');
+          setOpen(o => !o);
+        }}
+        className="inline-flex items-center gap-1.5 text-primary hover:underline font-medium pt-1"
+        aria-expanded={open}
+      >
+        <span>{open ? 'Hide detailed instructions & recovery' : 'Show how to obtain & troubleshooting'}</span>
+        {open ? <ChevronUp className="w-3.5 h-3.5" aria-hidden /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden />}
+      </button>
+
+      {open && (
+        <div className="pt-2 border-t border-border/70 space-y-2 text-text-secondary leading-relaxed">
+          <p><strong className="text-text-primary">What you need:</strong> {needed}</p>
+          <p><strong className="text-text-primary">How to obtain it:</strong> {howToObtain}</p>
+          <p><strong className="text-warning">If it fails:</strong> {ifFails}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CheckRow({
+  label,
+  status,
+  detail,
+  instructions,
+  required,
+}: {
+  label: string;
+  status: string;
+  detail: string;
+  instructions: string;
+  required: boolean;
+}) {
+  const ok = status === 'ok';
+  const warn = status === 'needs-update';
+  const missing = status === 'missing';
+
+  return (
+    <div className="flex items-start gap-3 py-3.5 border-b border-border last:border-0">
+      {ok ? (
+        <CheckCircle2 className="w-4 h-4 text-success shrink-0 mt-0.5" aria-label="Ready" />
+      ) : warn ? (
+        <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" aria-label="Needs update" />
+      ) : missing ? (
+        <XCircle className="w-4 h-4 text-error shrink-0 mt-0.5" aria-label="Missing" />
+      ) : (
+        <AlertTriangle className="w-4 h-4 text-text-muted shrink-0 mt-0.5" aria-label="Optional missing" />
+      )}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-medium text-text-primary">{label}</span>
+          <span className="text-[11px] font-mono text-text-muted">
+            ({required ? 'required' : 'optional'})
+          </span>
+        </div>
+        <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">{detail}</p>
+        {!ok && (
+          <p className="text-xs text-text-muted mt-1 leading-relaxed">{instructions}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function SetupPage() {
+  const { token, setToken, hasToken } = useToken();
+
+  const [step, setStep]             = useState<StepId>('environment');
+  const [envChecks, setEnvChecks]   = useState<any>(null);
+  const [envLoading, setEnvLoading] = useState(false);
+
+  const [ghDraft, setGhDraft]       = useState('');
+  const [ghTesting, setGhTesting]   = useState(false);
+  const [ghResult, setGhResult]     = useState<{ ok: boolean; msg: string } | null>(null);
+
+  const [groqKey, setGroqKey]       = useState('');
+  const [groqDraft, setGroqDraft]   = useState('');
+  const [groqStatus, setGroqStatus] = useState<string | null>(null);
+
+  const [wsDir, setWsDir]           = useState('');
+  const [wsDraft, setWsDraft]       = useState('');
+  const [wsSavedMsg, setWsSavedMsg] = useState(false);
+  const [copiedMcp, setCopiedMcp]   = useState(false);
+
+  useEffect(() => {
+    setGroqKey(localStorage.getItem('reposoul:groq-api-key') ?? '');
+    setWsDir(localStorage.getItem('reposoul:workspace-dir') ?? '');
+  }, []);
+
+  const runEnvCheck = useCallback(async () => {
+    setEnvLoading(true);
+    try {
+      const res = await fetch('/api/setup/check');
+      const data = await res.json();
+      setEnvChecks(data);
+    } catch {
+      setEnvChecks({ error: 'Could not reach /api/setup/check on the local Next.js server.' });
+    } finally {
+      setEnvLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (step === 'environment' || step === 'ready') {
+      runEnvCheck();
+    }
+  }, [step, runEnvCheck]);
+
+  async function testGitHub() {
+    const t = ghDraft.trim() || token;
+    if (!t) return;
+    setGhTesting(true);
+    setGhResult(null);
+    try {
+      const res = await fetch('https://api.github.com/rate_limit', {
+        headers: { Authorization: `Bearer ${t}`, 'User-Agent': 'REPOSOUL' },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (ghDraft.trim()) {
+          setToken(ghDraft.trim());
+          setGhDraft('');
+        }
+        triggerHaptic('success');
+        setGhResult({
+          ok: true,
+          msg: `Verified — ${data.rate?.remaining ?? '?'} / ${data.rate?.limit ?? '?'} API requests remaining`,
+        });
+      } else {
+        triggerHaptic('error');
+        setGhResult({
+          ok: false,
+          msg: `GitHub rejected token (${res.status} ${res.statusText}). Verify token expiry and scopes.`,
+        });
+      }
+    } catch (e: any) {
+      triggerHaptic('error');
+      setGhResult({ ok: false, msg: `Network error reaching GitHub API: ${e.message}` });
+    } finally {
+      setGhTesting(false);
+    }
+  }
+
+  function saveGroq() {
+    const k = groqDraft.trim();
+    if (!k) return;
+    if (!k.startsWith('gsk_')) {
+      triggerHaptic('warning');
+      setGroqStatus('Warning: Groq API keys typically start with "gsk_". Saved anyway — test in The Graveyard.');
+    } else {
+      triggerHaptic('success');
+      setGroqStatus('Groq API key saved in browser localStorage.');
+    }
+    localStorage.setItem('reposoul:groq-api-key', k);
+    setGroqKey(k);
+    setGroqDraft('');
+  }
+
+  function saveWsDir() {
+    const d = wsDraft.trim();
+    localStorage.setItem('reposoul:workspace-dir', d);
+    setWsDir(d);
+    setWsDraft('');
+    setWsSavedMsg(true);
+    triggerHaptic('success');
+    setTimeout(() => setWsSavedMsg(false), 2500);
+  }
+
+  async function copyMcpConfig() {
+    await navigator.clipboard.writeText(MCP_CONFIG);
+    triggerHaptic('success');
+    setCopiedMcp(true);
+    setTimeout(() => setCopiedMcp(false), 2000);
+  }
+
+  const stepIdx = STEPS.findIndex(s => s.id === step);
+  const nodeOk = envChecks?.checks?.find((c: any) => c.id === 'node')?.status === 'ok';
+  const gitOk  = envChecks?.checks?.find((c: any) => c.id === 'git')?.status === 'ok';
+  const kiroOk = envChecks?.checks?.find((c: any) => c.id === 'kiro')?.status === 'ok';
+  const requiredMet = Boolean(envChecks && !envChecks.error && nodeOk && gitOk);
+
+  const mascotState =
+    step === 'ready'
+      ? envChecks
+        ? requiredMet
+          ? 'victory'
+          : 'broken'
+        : 'technician'
+      : 'technician';
+
+  return (
+    <PageEnter className="flex flex-col gap-6 max-w-3xl">
+      {/* Header */}
+      <div className="flex items-center gap-4">
+        <SoulMascot state={mascotState} size="md" priority />
+        <div>
+          <p className="section-label">Guided Configuration</p>
+          <h1 className="page-title text-4xl sm:text-5xl mt-1">The Ritual</h1>
+          <p className="text-xs sm:text-sm text-text-secondary mt-1">
+            Verify local tooling, connect credentials, and test readiness before exhuming repositories.
+          </p>
+        </div>
+      </div>
+
+      {/* Step tabs */}
+      <div className="flex border-b border-border gap-1 overflow-x-auto" role="tablist" aria-label="Setup steps">
+        {STEPS.map((s, i) => (
+          <button
+            key={s.id}
+            type="button"
+            role="tab"
+            aria-selected={step === s.id}
+            onClick={() => {
+              triggerHaptic('tap');
+              setStep(s.id);
+            }}
+            className={`tactile-btn px-3.5 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 transition-colors -mb-px ${
+              step === s.id
+                ? 'border-primary text-primary'
+                : i < stepIdx
+                  ? 'border-transparent text-success'
+                  : 'border-transparent text-text-muted hover:text-text-primary'
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Step 1: Environment */}
+      {step === 'environment' && (
+        <div className="flex flex-col gap-4">
+          <StepContextCard
+            configures="Verifies local Node.js (v18+), Git CLI, Kiro IDE, and VS Code binaries on your system PATH."
+            whyRequired="Node.js powers the REPOSOUL server and MCP tools; Git is required to clone and inspect repository diffs."
+            needed="Node.js 18+ and Git installed locally. Kiro IDE is optional for automated workspace launches."
+            howToObtain="Install Node.js LTS from nodejs.org and Git from git-scm.com, then restart your terminal/dev server."
+            ifFails="Ensure node and git binaries are on your system PATH, then click Re-check."
+          />
+
+          {envLoading && <div className="flex justify-center py-8"><Spinner /></div>}
+          {envChecks?.error && (
+            <div className="bg-error/10 border border-error/35 rounded-lg p-4 text-xs text-error">
+              {envChecks.error}
+            </div>
+          )}
+          {envChecks && !envChecks.error && (
+            <div className="bg-surface border border-border rounded-lg px-4">
+              {envChecks.checks?.map((c: any) => (
+                <CheckRow
+                  key={c.id}
+                  label={c.label}
+                  status={c.status}
+                  detail={c.detail}
+                  instructions={c.instructions}
+                  required={c.required}
+                />
+              ))}
+            </div>
+          )}
+
+          <div className="flex gap-2 justify-between">
+            <Button variant="secondary" size="sm" onClick={runEnvCheck} disabled={envLoading}>
+              <RefreshCw className={`w-3.5 h-3.5 ${envLoading ? 'animate-spin' : ''}`} aria-hidden />
+              <span>Re-check Environment</span>
+            </Button>
+            <Button size="sm" onClick={() => setStep('github')}>Next: GitHub →</Button>
+          </div>
+        </div>
+      )}
+
+      {/* Step 2: GitHub */}
+      {step === 'github' && (
+        <div className="flex flex-col gap-4">
+          <StepContextCard
+            configures="GitHub API authentication token (stored in browser sessionStorage or supplied automatically via Clerk GitHub OAuth)."
+            whyRequired="Unauthenticated GitHub API requests are capped at 60/hour. Authentication raises the quota to 5,000/hour."
+            needed="A GitHub Personal Access Token (classic public_repo or read-only fine-grained PAT)."
+            howToObtain="Visit github.com/settings/tokens → Generate new token → select public_repo (read-only is sufficient unless pushing)."
+            ifFails="Check for leading/trailing spaces, expired tokens, or corporate proxy restrictions, then test again."
+          />
+
+          <div className="bg-surface border border-border rounded-lg p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm">
+              {hasToken ? (
+                <CheckCircle2 className="w-4 h-4 text-success" aria-hidden />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-warning" aria-hidden />
+              )}
+              <span className="font-medium text-text-primary">
+                {hasToken ? 'GitHub token currently loaded in session' : 'No token loaded — 60 req/hr unauthenticated limit'}
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <label htmlFor="setup-gh-token" className="text-xs font-medium text-text-secondary">
+                Personal Access Token (ghp_ / gho_)
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="setup-gh-token"
+                  type="password"
+                  value={ghDraft}
+                  onChange={e => setGhDraft(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && testGitHub()}
+                  placeholder="ghp_... or gho_..."
+                  className="flex-1 bg-elevated border border-border rounded-md px-3 py-2 text-xs font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-primary min-h-[40px]"
+                />
+                <Button size="sm" onClick={testGitHub} loading={ghTesting} disabled={!ghDraft.trim() && !hasToken}>
+                  Test &amp; Save
+                </Button>
+              </div>
+              {ghResult && (
+                <p className={`text-xs font-mono mt-1 ${ghResult.ok ? 'text-success' : 'text-error'}`}>
+                  {ghResult.msg}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex gap-2 justify-between">
+            <Button variant="secondary" size="sm" onClick={() => setStep('environment')}>← Back</Button>
+            <Button size="sm" onClick={() => setStep('ai')}>Next: AI Provider →</Button>
+          </div>
+        </div>
+      )}
+
+      {/* Step 3: AI Provider */}
+      {step === 'ai' && (
+        <div className="flex flex-col gap-4">
+          <StepContextCard
+            configures="Optional Groq API key for natural-language query parsing in The Graveyard."
+            whyRequired="Optional — without it, REPOSOUL uses its built-in deterministic parser and embeddings so search still works."
+            needed="A Groq API key (gsk_...)."
+            howToObtain="Sign in at console.groq.com → API Keys → Create API Key. Stored only in your browser localStorage."
+            ifFails="If AI search reports an auth error, regenerate the key at console.groq.com or clear it to fall back to deterministic mode."
+          />
+
+          <div className="bg-surface border border-border rounded-lg p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm">
+              {groqKey ? (
+                <CheckCircle2 className="w-4 h-4 text-success" aria-hidden />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-text-muted" aria-hidden />
+              )}
+              <span className="font-medium text-text-primary">
+                {groqKey ? 'Groq API key saved — AI query parsing enabled' : 'No Groq key — deterministic fallback active'}
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <label htmlFor="setup-groq-key" className="text-xs font-medium text-text-secondary">
+                Groq API Key (optional)
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="setup-groq-key"
+                  type="password"
+                  value={groqDraft}
+                  onChange={e => setGroqDraft(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && saveGroq()}
+                  placeholder="gsk_..."
+                  className="flex-1 bg-elevated border border-border rounded-md px-3 py-2 text-xs font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-primary min-h-[40px]"
+                />
+                <Button size="sm" onClick={saveGroq} disabled={!groqDraft.trim()}>
+                  Save Key
+                </Button>
+              </div>
+              {groqStatus && <p className="text-xs text-text-secondary mt-1">{groqStatus}</p>}
+            </div>
+          </div>
+
+          <div className="flex gap-2 justify-between">
+            <Button variant="secondary" size="sm" onClick={() => setStep('github')}>← Back</Button>
+            <Button size="sm" onClick={() => setStep('workspace')}>Next: Workspace →</Button>
+          </div>
+        </div>
+      )}
+
+      {/* Step 4: Workspace */}
+      {step === 'workspace' && (
+        <div className="flex flex-col gap-4">
+          <StepContextCard
+            configures="Default parent directory used when initializing Resurrection Chambers from the web UI."
+            whyRequired="Workspaces clone abandoned repositories onto your local disk so diffs, git status, and validation run on real code."
+            needed="An absolute local folder path with write permissions (e.g. C:\\ReposoulWorkspaces or ~/reposoul/workspaces)."
+            howToObtain="Choose or create any writable local directory. For the CLI, also export REPOSOUL_WORKSPACE_DIR in your shell."
+            ifFails="Verify the directory path has no illegal characters and that the local Next.js server user has write access."
+          />
+
+          <div className="bg-surface border border-border rounded-lg p-4 space-y-3">
+            <label htmlFor="setup-ws-dir" className="text-xs font-medium text-text-secondary block">
+              Preferred workspace directory
+            </label>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                id="setup-ws-dir"
+                type="text"
+                value={wsDraft || wsDir}
+                onChange={e => setWsDraft(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && saveWsDir()}
+                placeholder="C:\ReposoulWorkspaces or ~/reposoul/workspaces"
+                className="flex-1 bg-elevated border border-border rounded-md px-3 py-2 text-xs font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-primary min-h-[40px]"
+              />
+              <Button size="sm" onClick={saveWsDir}>Save Path</Button>
+            </div>
+            {(wsSavedMsg || wsDir) && (
+              <p className="text-xs font-mono text-success">
+                Active directory preference: {wsDir || '(default)'}
+              </p>
+            )}
+          </div>
+
+          <div className="flex gap-2 justify-between">
+            <Button variant="secondary" size="sm" onClick={() => setStep('ai')}>← Back</Button>
+            <Button size="sm" onClick={() => setStep('kiro')}>Next: Kiro &amp; MCP →</Button>
+          </div>
+        </div>
+      )}
+
+      {/* Step 5: Kiro & MCP */}
+      {step === 'kiro' && (
+        <div className="flex flex-col gap-4">
+          <StepContextCard
+            configures="Model Context Protocol (MCP) server configuration linking Kiro IDE to REPOSOUL's 12 resurrection tools."
+            whyRequired="Optional — enables AI agents inside Kiro IDE to search repositories, run autopsies, and report live task progress to the dashboard."
+            needed="Compiled dist/mcp/server.js (via npm run build at repo root) and .kiro/settings/mcp.json."
+            howToObtain="Run npm run build in the REPOSOUL root directory and ensure .kiro/settings/mcp.json contains the snippet below."
+            ifFails="Confirm dist/mcp/server.js exists and GITHUB_TOKEN is exported in your environment before opening Kiro."
+          />
+
+          <div className="bg-surface border border-border rounded-lg p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono text-text-secondary">.kiro/settings/mcp.json</span>
+              <Button size="sm" variant="secondary" onClick={copyMcpConfig}>
+                {copiedMcp ? <Check className="w-3.5 h-3.5 text-success" aria-hidden /> : <Copy className="w-3.5 h-3.5" aria-hidden />}
+                <span>{copiedMcp ? 'Copied' : 'Copy JSON'}</span>
+              </Button>
+            </div>
+            <pre className="bg-elevated border border-border rounded-md p-3.5 font-mono text-text-primary overflow-x-auto text-xs leading-relaxed" data-lenis-prevent>
+              {MCP_CONFIG}
+            </pre>
+          </div>
+
+          <div className="flex gap-2 justify-between">
+            <Button variant="secondary" size="sm" onClick={() => setStep('workspace')}>← Back</Button>
+            <Button size="sm" onClick={() => setStep('ready')}>View Readiness Report →</Button>
+          </div>
+        </div>
+      )}
+
+      {/* Step 6: Readiness */}
+      {step === 'ready' && (
+        <div className="flex flex-col gap-4">
+          <div className="bg-surface border border-border rounded-lg p-5 space-y-3">
+            <ReadyItem label="Node.js 18+ runtime" done={nodeOk} loading={envLoading} />
+            <ReadyItem label="Git CLI available" done={gitOk} loading={envLoading} />
+            <ReadyItem label="GitHub token configured" done={hasToken} optional />
+            <ReadyItem label="Groq AI key (natural-language intent)" done={!!groqKey} optional />
+            <ReadyItem label="Workspace directory preference" done={!!wsDir} optional />
+            <ReadyItem label="Kiro IDE detected" done={kiroOk} optional loading={envLoading} />
+          </div>
+
+          {envLoading ? (
+            <div className="flex items-center gap-2 text-xs text-text-muted">
+              <Spinner size="sm" />
+              <span>Verifying environment checks…</span>
+            </div>
+          ) : requiredMet ? (
+            <div className="bg-success/10 border border-success/35 rounded-lg p-4">
+              <p className="text-success font-semibold text-sm">Minimum workbench requirements verified</p>
+              <p className="text-xs text-text-secondary mt-1">
+                Node.js and Git checks passed. You can discover repositories, perform autopsies, draft blueprints, and manage local workspaces.
+              </p>
+            </div>
+          ) : (
+            <div className="bg-error/10 border border-error/35 rounded-lg p-4">
+              <p className="text-error font-semibold text-sm">Required local dependencies are missing or unreachable</p>
+              <p className="text-xs text-text-secondary mt-1">
+                Return to Step 1 (Environment) to inspect which required check failed before creating local workspaces.
+              </p>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2.5">
+            <Link href="/dashboard"><Button size="sm">Open The Crypt</Button></Link>
+            <Link href="/discover"><Button size="sm" variant="secondary">The Graveyard</Button></Link>
+            <Link href="/workspaces"><Button size="sm" variant="secondary">Workspaces</Button></Link>
+            <Link href="/settings"><Button size="sm" variant="ghost">Control Room</Button></Link>
+          </div>
+        </div>
+      )}
+    </PageEnter>
+  );
+}
+
+function ReadyItem({
+  label,
+  done,
+  optional,
+  loading,
+}: {
+  label: string;
+  done?: boolean;
+  optional?: boolean;
+  loading?: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-3 text-sm">
+      {loading ? (
+        <Spinner size="sm" />
+      ) : done ? (
+        <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden />
+      ) : optional ? (
+        <AlertTriangle className="w-4 h-4 text-text-muted shrink-0" aria-hidden />
+      ) : (
+        <XCircle className="w-4 h-4 text-error shrink-0" aria-hidden />
+      )}
+      <span className={done ? 'text-text-primary font-medium' : 'text-text-secondary'}>{label}</span>
+      {optional && !done && <span className="text-xs text-text-muted">(optional)</span>}
+    </div>
+  );
+}

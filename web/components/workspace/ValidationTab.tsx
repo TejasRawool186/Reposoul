@@ -1,9 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
+import { CheckCircle2, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { Spinner } from '@/components/ui/Spinner';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { SoulMascot } from '@/components/SoulMascot';
 import { useToken } from '@/lib/token-context';
+import { formatScore } from '@/lib/format';
+import { triggerHaptic } from '@/lib/haptics';
 
 interface ValidationCheck {
   name: string;
@@ -31,15 +35,18 @@ export function ValidationTab({ repository }: Props) {
   const [error, setError]     = useState('');
 
   async function runValidation() {
-    setLoading(true); setError('');
+    setLoading(true);
+    setError('');
     try {
-      const res  = await fetch(`/api/validate?repo=${encodeURIComponent(repository)}`, {
+      const res = await fetch(`/api/validate?repo=${encodeURIComponent(repository)}`, {
         headers: { 'x-github-token': token },
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Validation failed');
       setResult(data);
+      triggerHaptic(data.failed === 0 ? 'success' : 'warning');
     } catch (e: any) {
+      triggerHaptic('error');
       setError(e.message);
     } finally {
       setLoading(false);
@@ -56,47 +63,58 @@ export function ValidationTab({ repository }: Props) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold text-text-primary">Revival Validation</h2>
-          <p className="text-xs text-text-muted mt-0.5">Check if this repository meets minimum revival standards</p>
+          <p className="text-xs text-text-muted mt-0.5">Check repository readiness against revival standards</p>
         </div>
         <Button onClick={runValidation} loading={loading} size="sm">
           Run Validation
         </Button>
       </div>
 
-      {error && <p className="text-sm text-error">{error}</p>}
-      {loading && <div className="flex justify-center py-8"><Spinner size="lg" /></div>}
+      {error && (
+        <ErrorBanner
+          title="Validation request failed"
+          error={error}
+          onRetry={runValidation}
+        />
+      )}
+
+      {loading && (
+        <div className="flex justify-center py-8">
+          <SoulMascot state="guardian" size="md" label="Checking Standards" message="Evaluating repository checks…" />
+        </div>
+      )}
 
       {result && !loading && (
         <div className="flex flex-col gap-4">
-          {/* Score */}
           <div className="bg-surface border border-border rounded-lg p-4 flex items-center gap-4">
-            <div className={`text-3xl font-bold ${result.score >= 60 ? 'text-success' : result.score >= 40 ? 'text-warning' : 'text-error'}`}>
-              {result.score}
+            <div className={`text-3xl font-bold font-mono ${result.score >= 60 ? 'text-success' : result.score >= 40 ? 'text-warning' : 'text-error'}`}>
+              {formatScore(result.score)}
             </div>
             <div>
               <p className="text-sm font-medium text-text-primary">
                 {result.passed}/{result.checks.length} checks passed
               </p>
-              <p className="text-xs text-text-muted">{result.repository}</p>
+              <p className="text-xs text-text-muted font-mono">{result.repository}</p>
             </div>
           </div>
 
-          {/* Checks */}
           <div className="bg-surface border border-border rounded-lg divide-y divide-border">
             {result.checks.map(check => (
               <div key={check.name} className="flex items-start gap-3 px-4 py-3">
-                <span className={`flex-shrink-0 font-bold text-sm mt-0.5 ${check.pass ? 'text-success' : severityColor(check.severity)}`}>
-                  {check.pass ? '✓' : '✗'}
-                </span>
+                {check.pass ? (
+                  <CheckCircle2 className="w-4 h-4 text-success shrink-0 mt-0.5" aria-label="Passed" />
+                ) : (
+                  <XCircle className={`w-4 h-4 shrink-0 mt-0.5 ${severityColor(check.severity)}`} aria-label="Failed" />
+                )}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-text-primary">{check.name}</p>
-                  <p className="text-xs text-text-muted mt-0.5">{check.detail}</p>
+                  <p className="text-xs text-text-secondary mt-0.5">{check.detail}</p>
                 </div>
                 {!check.pass && (
-                  <span className={`text-xs flex-shrink-0 ${severityColor(check.severity)}`}>
+                  <span className={`text-xs font-mono flex-shrink-0 ${severityColor(check.severity)}`}>
                     {check.severity}
                   </span>
                 )}
@@ -107,8 +125,9 @@ export function ValidationTab({ repository }: Props) {
       )}
 
       {!result && !loading && !error && (
-        <div className="text-center py-12 border border-dashed border-border rounded-lg">
-          <p className="text-text-muted text-sm">Click Run Validation to check revival standards</p>
+        <div className="text-center py-12 border border-dashed border-border rounded-lg flex flex-col items-center gap-3">
+          <SoulMascot state="guardian" size="md" />
+          <p className="text-text-secondary text-sm">Click Run Validation to check revival standards</p>
         </div>
       )}
     </div>

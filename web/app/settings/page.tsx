@@ -1,59 +1,173 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { Moon, Flame, Skull, Sparkles, Vibrate, Eye, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { SoulMascot } from '@/components/SoulMascot';
+import { PageEnter } from '@/components/MotionPrimitives';
+import {
+  useAtmosphere,
+  type AtmospherePreset,
+  type MotionPreference,
+} from '@/components/AtmosphereProvider';
 import { useToken } from '@/lib/token-context';
+import { isVibrationSupported, triggerHaptic } from '@/lib/haptics';
 
 const GROQ_KEY   = 'reposoul:groq-api-key';
 const WS_DIR_KEY = 'reposoul:workspace-dir';
 
-function Section({ title, description, children }: {
-  title: string; description: string; children: React.ReactNode;
+function Section({
+  id,
+  title,
+  description,
+  children,
+}: {
+  id?: string;
+  title: string;
+  description: string;
+  children: React.ReactNode;
 }) {
   return (
-    <section className="bg-surface border border-border rounded-lg p-5 flex flex-col gap-4">
+    <section id={id} className="bg-surface border border-border rounded-lg p-5 flex flex-col gap-4">
       <div>
-        <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
-        <p className="text-xs text-text-muted mt-0.5">{description}</p>
+        <h2 className="font-display text-lg text-text-primary">{title}</h2>
+        <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">{description}</p>
       </div>
       {children}
     </section>
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({
+  label,
+  htmlFor,
+  hint,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-xs font-medium text-text-secondary">{label}</label>
+      <label htmlFor={htmlFor} className="text-xs font-medium text-text-secondary">
+        {label}
+      </label>
       {children}
       {hint && <p className="text-xs text-text-muted leading-relaxed">{hint}</p>}
     </div>
   );
 }
 
-export default function SettingsPage() {
-  const { token, setToken, hasToken } = useToken();
+const PRESETS: {
+  id: AtmospherePreset;
+  name: string;
+  Icon: React.ComponentType<{ className?: string }>;
+  summary: string;
+}[] = [
+  {
+    id: 'calm',
+    name: 'Calm',
+    Icon: Moon,
+    summary: 'Minimal subtle vignette, zero moving decorations. Ideal for focused engineering.',
+  },
+  {
+    id: 'haunted',
+    name: 'Haunted (Default)',
+    Icon: Flame,
+    summary: 'Corner webs, soft floating embers, and occasional Halloween.js eyes on atmospheric routes.',
+  },
+  {
+    id: 'nightmare',
+    name: 'Nightmare',
+    Icon: Skull,
+    summary: 'Stronger ember & blood glow, dropping spider, tombstones, and higher decoration cadence.',
+  },
+];
 
-  const [ghDraft,   setGhDraft]   = useState('');
-  const [groqKey,   setGroqKey]   = useState('');
+export default function SettingsPage() {
+  const { token, setToken, hasToken, tokenFromOAuth } = useToken();
+  const {
+    preset,
+    setPreset,
+    effectsEnabled,
+    setEffectsEnabled,
+    motionMode,
+    setMotionMode,
+    prefersReducedMotion,
+    smoothScrollEnabled,
+    setSmoothScrollEnabled,
+    hapticsEnabled,
+    setHapticsEnabled,
+    vibrationEnabled,
+    setVibrationEnabled,
+    previewInSettings,
+    setPreviewInSettings,
+  } = useAtmosphere();
+
+  const [ghDraft, setGhDraft]     = useState('');
+  const [ghTestMsg, setGhTestMsg] = useState<string | null>(null);
+  const [ghTesting, setGhTesting] = useState(false);
+  const [groqKey, setGroqKey]     = useState('');
   const [groqDraft, setGroqDraft] = useState('');
-  const [wsDir,     setWsDir]     = useState('');
-  const [wsDraft,   setWsDraft]   = useState('');
-  const [saved,     setSaved]     = useState<string | null>(null);
-  const [calmMode,  setCalmMode]  = useState(false);
+  const [wsDir, setWsDir]         = useState('');
+  const [wsDraft, setWsDraft]     = useState('');
+  const [saved, setSaved]         = useState<string | null>(null);
+  const [vibSupported, setVibSupported] = useState(false);
 
   useEffect(() => {
     setGroqKey(localStorage.getItem(GROQ_KEY) ?? '');
     setWsDir(localStorage.getItem(WS_DIR_KEY) ?? '');
-    setCalmMode(localStorage.getItem('reposoul:calm-mode') === 'true');
+    setVibSupported(isVibrationSupported());
   }, []);
+
+  function flash(msg: string) {
+    setSaved(msg);
+    setTimeout(() => setSaved(null), 2800);
+  }
 
   function saveGitHub() {
     const t = ghDraft.trim();
-    if (t) { setToken(t); setGhDraft(''); flash('GitHub token saved'); }
+    if (t) {
+      setToken(t);
+      setGhDraft('');
+      setGhTestMsg(null);
+      triggerHaptic('success');
+      flash('GitHub token saved in sessionStorage');
+    }
   }
 
-  function clearGitHub() { setToken(''); flash('GitHub token cleared'); }
+  async function testGitHubToken() {
+    const t = ghDraft.trim() || token;
+    if (!t) return;
+    setGhTesting(true);
+    setGhTestMsg(null);
+    try {
+      const res = await fetch('https://api.github.com/rate_limit', {
+        headers: { Authorization: `Bearer ${t}`, 'User-Agent': 'REPOSOUL' },
+      });
+      if (res.ok) {
+        const d = await res.json();
+        triggerHaptic('success');
+        setGhTestMsg(`Verified — ${d.rate?.remaining ?? '?'}/${d.rate?.limit ?? '?'} requests remaining`);
+      } else {
+        triggerHaptic('error');
+        setGhTestMsg(`GitHub returned ${res.status} ${res.statusText}`);
+      }
+    } catch (e: any) {
+      triggerHaptic('error');
+      setGhTestMsg(`Failed: ${e.message}`);
+    } finally {
+      setGhTesting(false);
+    }
+  }
+
+  function clearGitHub() {
+    setToken('');
+    setGhTestMsg(null);
+    flash('GitHub token cleared');
+  }
 
   function saveGroq() {
     const k = groqDraft.trim();
@@ -61,6 +175,7 @@ export default function SettingsPage() {
       localStorage.setItem(GROQ_KEY, k);
       setGroqKey(k);
       setGroqDraft('');
+      triggerHaptic('success');
       flash('Groq API key saved');
     }
   }
@@ -76,116 +191,336 @@ export default function SettingsPage() {
     localStorage.setItem(WS_DIR_KEY, d);
     setWsDir(d);
     setWsDraft('');
+    triggerHaptic('success');
     flash('Workspace directory saved');
   }
 
   function clearAllData() {
-    if (!confirm('Clear all REPOSOUL settings stored in this browser? This cannot be undone.')) return;
+    if (!confirm('Reset all REPOSOUL settings, tokens, and preferences stored in this browser?')) return;
     setToken('');
     localStorage.removeItem(GROQ_KEY);
     localStorage.removeItem(WS_DIR_KEY);
     localStorage.removeItem('reposoul:recent-searches');
-    setGroqKey(''); setWsDir('');
-    flash('All browser settings cleared');
-  }
-
-  function CalmModeToggle() {
-    function toggle() {
-      const next = !calmMode;
-      localStorage.setItem('reposoul:calm-mode', String(next));
-      setCalmMode(next);
-      flash(next ? 'Calm mode on — effects disabled' : 'Atmosphere restored');
-      window.location.reload();
-    }
-    return (
-      <div className="flex items-center justify-between p-3 bg-elevated rounded-lg">
-        <div>
-          <p className="text-xs font-medium text-text-primary">Calm mode</p>
-          <p className="text-xs text-text-muted mt-0.5">
-            {calmMode ? 'All atmospheric effects disabled' : 'CRT scanlines and vignette active (subtle, non-interactive)'}
-          </p>
-        </div>
-        <button onClick={toggle}
-          className={`text-xs px-3 py-1.5 rounded border transition-colors ${
-            calmMode
-              ? 'border-success/40 text-success hover:bg-success/10'
-              : 'border-primary/40 text-primary hover:bg-primary/10'
-          }`}>
-          {calmMode ? 'Restore atmosphere' : 'Enable calm mode'}
-        </button>
-      </div>
-    );
-  }
-
-  function flash(msg: string) {
-    setSaved(msg);
-    setTimeout(() => setSaved(null), 2500);
+    localStorage.removeItem('reposoul:atmosphere-preset');
+    localStorage.removeItem('reposoul:effects-enabled');
+    localStorage.removeItem('reposoul:calm-mode');
+    localStorage.removeItem('reposoul:motion-preference');
+    localStorage.removeItem('reposoul:smooth-scroll');
+    localStorage.removeItem('reposoul:haptics-enabled');
+    localStorage.removeItem('reposoul:vibration-enabled');
+    setGroqKey('');
+    setWsDir('');
+    setPreset('haunted');
+    setEffectsEnabled(true);
+    setMotionMode('system');
+    setSmoothScrollEnabled(true);
+    setHapticsEnabled(true);
+    setVibrationEnabled(false);
+    flash('All browser settings reset to defaults');
   }
 
   return (
-    <div className="flex flex-col gap-6 max-w-2xl animate-fade-in">
-      <div>
-        <h1 className="text-xl font-bold text-text-primary">Settings</h1>
-        <p className="text-xs text-text-muted mt-0.5">
-          GitHub tokens and the workspace directory are stored only in your browser. The Groq API key is sent to the application server per AI search request (not stored server-side, not logged). No credentials are written to disk by the web application.
-        </p>
+    <PageEnter className="flex flex-col gap-6 max-w-3xl">
+      {/* Header */}
+      <div className="flex items-center gap-4">
+        <SoulMascot state="technician" size="md" priority />
+        <div>
+          <p className="section-label">Workbench Configuration</p>
+          <h1 className="page-title text-4xl sm:text-5xl mt-1">Control Room</h1>
+          <p className="text-xs sm:text-sm text-text-secondary mt-1">
+            Manage API credentials, haunted atmosphere presets, motion behavior, and tactile feedback.
+          </p>
+        </div>
       </div>
 
       {saved && (
-        <div className="bg-success/10 border border-success/30 rounded-lg px-4 py-2 text-xs text-success">
-          {saved}
+        <div
+          role="status"
+          className="bg-success/10 border border-success/35 rounded-lg px-4 py-2.5 text-xs text-success flex items-center gap-2"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden />
+          <span>{saved}</span>
         </div>
       )}
 
-      {/* GitHub Token */}
-      <Section title="GitHub Token"
-        description="Increases the GitHub API rate limit from 60 to 5000 requests per hour. Stored in sessionStorage — cleared when the tab closes.">
-        <Field label="Current status">
-          <div className="flex items-center gap-2">
-            <span className={`h-2 w-2 rounded-full ${hasToken ? 'bg-success' : 'bg-text-muted'}`} />
-            <span className="text-sm text-text-primary">
-              {hasToken ? 'Token is set (value hidden)' : 'No token set'}
-            </span>
+      {/* Atmosphere Presets */}
+      <Section
+        id="atmosphere"
+        title="Haunted Atmosphere Engine"
+        description="Powered by Halloween.js and GPU-only CSS embers. Control Room stays Calm by default unless Preview is toggled. All effects use pointer-events: none and never block dialogs, code, or forms."
+      >
+        <div className="flex items-center justify-between gap-3 p-3.5 bg-elevated rounded-lg border border-border">
+          <div>
+            <p className="text-sm font-medium text-text-primary">Enable atmospheric effects</p>
+            <p className="text-xs text-text-muted mt-0.5">
+              Master switch — turn off to disable all Halloween.js decorations, corner webs, and embers globally.
+            </p>
           </div>
-        </Field>
-        <Field label="New token"
-          hint="Create a token at github.com/settings/tokens. Minimum scope: public_repo (or no scopes for public-only access).">
-          <div className="flex gap-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={effectsEnabled}
+            onClick={() => {
+              triggerHaptic('tap');
+              setEffectsEnabled(!effectsEnabled);
+              flash(!effectsEnabled ? 'Atmospheric effects enabled' : 'All atmospheric effects disabled');
+            }}
+            className={`tactile-btn px-3.5 py-1.5 rounded-md border text-xs font-semibold min-h-[36px] ${
+              effectsEnabled
+                ? 'border-primary/40 bg-primary/15 text-primary'
+                : 'border-border bg-surface text-text-muted'
+            }`}
+          >
+            {effectsEnabled ? 'Enabled' : 'Disabled'}
+          </button>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          {PRESETS.map(({ id, name, Icon, summary }) => {
+            const active = preset === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={!effectsEnabled}
+                onClick={() => {
+                  triggerHaptic('card');
+                  setPreset(id);
+                  flash(`Atmosphere preset set to ${name}`);
+                }}
+                className={`tactile-btn text-left p-4 rounded-lg border transition-all disabled:opacity-45 ${
+                  active
+                    ? 'border-primary bg-primary/10 shadow-glow-sm'
+                    : 'border-border bg-elevated hover:border-primary/30'
+                }`}
+              >
+                <div className="flex items-center gap-2 mb-1.5">
+                  <Icon className={`w-4 h-4 ${active ? 'text-primary' : 'text-text-muted'}`} aria-hidden />
+                  <span className={`text-sm font-semibold ${active ? 'text-primary' : 'text-text-primary'}`}>
+                    {name}
+                  </span>
+                </div>
+                <p className="text-xs text-text-secondary leading-relaxed">{summary}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <div className="flex items-center gap-2 text-xs text-text-muted">
+            <Eye className="w-3.5 h-3.5" aria-hidden />
+            <span>Preview active preset directly inside Control Room</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('tap');
+              setPreviewInSettings(!previewInSettings);
+            }}
+            className={`tactile-btn text-xs px-3 py-1 rounded border ${
+              previewInSettings
+                ? 'border-primary/40 text-primary bg-primary/10'
+                : 'border-border text-text-secondary bg-elevated'
+            }`}
+          >
+            {previewInSettings ? 'Previewing Preset' : 'Calm Default Active'}
+          </button>
+        </div>
+      </Section>
+
+      {/* Motion & Smooth Scroll */}
+      <Section
+        title="Motion & Smooth Scrolling"
+        description="Configure Framer Motion transitions, animated Soul mascot GIFs, and Lenis smooth scrolling on editorial pages."
+      >
+        <div className="grid gap-2 sm:grid-cols-3">
+          {([
+            { id: 'system', label: 'System Default', desc: 'Follow OS prefers-reduced-motion' },
+            { id: 'reduce', label: 'Reduced Motion', desc: 'Static Soul PNGs & minimal transitions' },
+            { id: 'full',   label: 'Full Motion',    desc: 'Animated Soul GIFs & transitions' },
+          ] as { id: MotionPreference; label: string; desc: string }[]).map(opt => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => {
+                triggerHaptic('tap');
+                setMotionMode(opt.id);
+                flash(`Motion preference: ${opt.label}`);
+              }}
+              className={`tactile-btn text-left p-3 rounded-lg border text-xs ${
+                motionMode === opt.id
+                  ? 'border-primary bg-primary/10 text-text-primary'
+                  : 'border-border bg-elevated text-text-secondary hover:border-primary/30'
+              }`}
+            >
+              <div className="font-semibold flex items-center gap-1.5">
+                <Sparkles className={`w-3.5 h-3.5 ${motionMode === opt.id ? 'text-primary' : 'text-text-muted'}`} aria-hidden />
+                <span>{opt.label}</span>
+              </div>
+              <p className="text-text-muted mt-1">{opt.desc}</p>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-3 p-3.5 bg-elevated rounded-lg border border-border">
+          <div>
+            <p className="text-sm font-medium text-text-primary">Lenis Smooth Scrolling (Editorial Routes)</p>
+            <p className="text-xs text-text-muted mt-0.5">
+              Applies to Landing and Setup pages only. Disabled automatically when reduced-motion is active ({prefersReducedMotion ? 'currently reduced' : 'active'}).
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={smoothScrollEnabled}
+            onClick={() => {
+              triggerHaptic('tap');
+              setSmoothScrollEnabled(!smoothScrollEnabled);
+              flash(!smoothScrollEnabled ? 'Smooth scrolling enabled' : 'Smooth scrolling disabled');
+            }}
+            className={`tactile-btn px-3.5 py-1.5 rounded-md border text-xs font-semibold min-h-[36px] ${
+              smoothScrollEnabled
+                ? 'border-primary/40 bg-primary/15 text-primary'
+                : 'border-border bg-surface text-text-muted'
+            }`}
+          >
+            {smoothScrollEnabled ? 'On' : 'Off'}
+          </button>
+        </div>
+      </Section>
+
+      {/* Tactile & Web Haptics */}
+      <Section
+        title="Tactile Interaction & Web Haptics"
+        description="Configure subtle tactile press feedback and optional Web Vibration API pulses on supported devices."
+      >
+        <div className="flex items-center justify-between gap-3 p-3.5 bg-elevated rounded-lg border border-border">
+          <div>
+            <p className="text-sm font-medium text-text-primary">Visual tactile press feedback</p>
+            <p className="text-xs text-text-muted mt-0.5">Subtle scale and elevation shifts on buttons and cards.</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={hapticsEnabled}
+            onClick={() => {
+              setHapticsEnabled(!hapticsEnabled);
+              flash(!hapticsEnabled ? 'Visual tactile feedback enabled' : 'Visual tactile feedback disabled');
+            }}
+            className={`tactile-btn px-3.5 py-1.5 rounded-md border text-xs font-semibold min-h-[36px] ${
+              hapticsEnabled
+                ? 'border-primary/40 bg-primary/15 text-primary'
+                : 'border-border bg-surface text-text-muted'
+            }`}
+          >
+            {hapticsEnabled ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-elevated rounded-lg border border-border">
+          <div>
+            <div className="flex items-center gap-2">
+              <Vibrate className="w-4 h-4 text-primary" aria-hidden />
+              <p className="text-sm font-medium text-text-primary">Web Vibration API (Opt-in)</p>
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded border border-border text-text-muted">
+                {vibSupported ? 'Supported by browser' : 'Not supported in this browser'}
+              </span>
+            </div>
+            <p className="text-xs text-text-muted mt-0.5">
+              Never triggers automatically on load. Fires subtle 8–20ms pulses on actions when enabled.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            disabled={!vibSupported}
+            aria-checked={vibrationEnabled}
+            onClick={() => {
+              const next = !vibrationEnabled;
+              setVibrationEnabled(next);
+              if (next && typeof navigator !== 'undefined' && navigator.vibrate) {
+                navigator.vibrate(12);
+              }
+              flash(next ? 'Web vibration haptics enabled' : 'Web vibration haptics disabled');
+            }}
+            className={`tactile-btn px-3.5 py-1.5 rounded-md border text-xs font-semibold min-h-[36px] disabled:opacity-40 ${
+              vibrationEnabled && vibSupported
+                ? 'border-primary/40 bg-primary/15 text-primary'
+                : 'border-border bg-surface text-text-muted'
+            }`}
+          >
+            {vibrationEnabled && vibSupported ? 'Enabled' : 'Disabled'}
+          </button>
+        </div>
+      </Section>
+
+      {/* GitHub Token */}
+      <Section
+        title="GitHub Credentials"
+        description="Raises GitHub API quota from 60 to 5,000 requests/hour. Manual tokens stay in sessionStorage (cleared when the tab closes)."
+      >
+        <div className="flex items-center gap-2 text-sm">
+          <span className={`h-2.5 w-2.5 rounded-full ${hasToken ? 'bg-success' : 'bg-text-muted'}`} aria-hidden />
+          <span className="text-text-primary">
+            {hasToken
+              ? tokenFromOAuth
+                ? 'Connected via Clerk GitHub OAuth'
+                : 'Manual token active (hidden)'
+              : 'No token configured'}
+          </span>
+        </div>
+
+        <Field
+          label="Set or replace personal access token"
+          htmlFor="settings-gh-token"
+          hint="Create a token at github.com/settings/tokens. Public read-only or public_repo scope is enough."
+        >
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
+              id="settings-gh-token"
               type="password"
               value={ghDraft}
               onChange={e => setGhDraft(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && saveGitHub()}
               placeholder="ghp_... or gho_..."
-              className="flex-1 bg-elevated border border-border rounded px-3 py-2 text-xs font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-primary transition-colors"
+              className="flex-1 bg-elevated border border-border rounded-md px-3 py-2 text-xs font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-primary min-h-[40px]"
             />
             <Button size="sm" onClick={saveGitHub} disabled={!ghDraft.trim()}>Save</Button>
-            {hasToken && <Button size="sm" variant="secondary" onClick={clearGitHub}>Clear</Button>}
+            <Button size="sm" variant="secondary" onClick={testGitHubToken} loading={ghTesting} disabled={!ghDraft.trim() && !hasToken}>
+              Test
+            </Button>
+            {hasToken && <Button size="sm" variant="ghost" onClick={clearGitHub}>Clear</Button>}
           </div>
+          {ghTestMsg && <p className="text-xs font-mono text-text-secondary mt-1">{ghTestMsg}</p>}
         </Field>
       </Section>
 
       {/* Groq API Key */}
-      <Section title="Groq API Key"
-        description="Powers AI query understanding for natural language search. The Groq key enables the openai/gpt-oss-20b model to interpret your search queries. Text embeddings always use the built-in deterministic fallback — Groq removed embedding support in 2026. Stored in localStorage.">
-        <Field label="Current status">
-          <div className="flex items-center gap-2">
-            <span className={`h-2 w-2 rounded-full ${groqKey ? 'bg-success' : 'bg-text-muted'}`} />
-            <span className="text-sm text-text-primary">
-              {groqKey ? 'Groq key is set — AI query understanding active (openai/gpt-oss-20b)' : 'No key set — deterministic fallback active for all AI features'}
-            </span>
-          </div>
-        </Field>
-        <Field label="New key"
-          hint="Get a free key at console.groq.com. Used for query understanding only — embeddings always use the built-in deterministic model.">
-          <div className="flex gap-2">
+      <Section
+        title="AI Provider (Groq)"
+        description="Enables natural-language query parsing in The Graveyard. Embeddings always run deterministically on the server. Key stays in browser localStorage."
+      >
+        <div className="flex items-center gap-2 text-sm">
+          <span className={`h-2.5 w-2.5 rounded-full ${groqKey ? 'bg-success' : 'bg-text-muted'}`} aria-hidden />
+          <span className="text-text-primary">
+            {groqKey ? 'Groq API key active' : 'No Groq key — deterministic fallback active'}
+          </span>
+        </div>
+
+        <Field
+          label="Set or replace Groq API key"
+          htmlFor="settings-groq-key"
+          hint="Get a key at console.groq.com. Forwarded only per AI search request and never written to disk or logs."
+        >
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
+              id="settings-groq-key"
               type="password"
               value={groqDraft}
               onChange={e => setGroqDraft(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && saveGroq()}
               placeholder="gsk_..."
-              className="flex-1 bg-elevated border border-border rounded px-3 py-2 text-xs font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-primary transition-colors"
+              className="flex-1 bg-elevated border border-border rounded-md px-3 py-2 text-xs font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-primary min-h-[40px]"
             />
             <Button size="sm" onClick={saveGroq} disabled={!groqDraft.trim()}>Save</Button>
             {groqKey && <Button size="sm" variant="secondary" onClick={clearGroq}>Clear</Button>}
@@ -194,53 +529,47 @@ export default function SettingsPage() {
       </Section>
 
       {/* Workspace directory */}
-      <Section title="Default Workspace Directory"
-        description="When running reposoul workspace from the CLI, workspaces are created in this directory. This is a hint shown in the UI — the CLI reads REPOSOUL_WORKSPACE_DIR from your environment.">
-        <Field label="Directory path"
-          hint="Example: C:\Users\You\revival or ~/revival. Set REPOSOUL_WORKSPACE_DIR in your shell profile to apply it to the CLI.">
-          <div className="flex gap-2">
+      <Section
+        title="Workspace Directory"
+        description="Default base path used by the web UI when creating Resurrection Chambers. For CLI commands, also set REPOSOUL_WORKSPACE_DIR."
+      >
+        <Field
+          label="Directory path"
+          htmlFor="settings-ws-dir"
+          hint="Example: C:\ReposoulWorkspaces or ~/reposoul/workspaces"
+        >
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
+              id="settings-ws-dir"
               type="text"
               value={wsDraft || wsDir}
               onChange={e => setWsDraft(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && saveWsDir()}
               placeholder={wsDir || '~/reposoul/workspaces'}
-              className="flex-1 bg-elevated border border-border rounded px-3 py-2 text-xs font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-primary transition-colors"
+              className="flex-1 bg-elevated border border-border rounded-md px-3 py-2 text-xs font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-primary min-h-[40px]"
             />
             <Button size="sm" onClick={saveWsDir}>Save</Button>
           </div>
         </Field>
       </Section>
 
-      {/* Atmosphere control */}
-      <Section title="Atmosphere & Effects"
-        description="Control the visual atmosphere. Calm mode disables all atmospheric overlays (CRT scanlines, vignette). Effects are always non-interactive and never touch code or diffs.">
-        <CalmModeToggle />
-      </Section>
-
       {/* Data & Privacy */}
-      <Section title="Data & Privacy"
-        description="Manage locally stored data. No data is ever sent to REPOSOUL servers.">
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between p-3 bg-elevated rounded-lg">
-            <div>
-              <p className="text-xs font-medium text-text-primary">Clear all browser settings</p>
-              <p className="text-xs text-text-muted mt-0.5">Removes GitHub token, Groq key, workspace dir, and recent searches</p>
-            </div>
-            <button onClick={clearAllData}
-              className="text-xs px-3 py-1.5 rounded border border-error/40 text-error hover:bg-error/10 transition-colors">
-              Clear all
-            </button>
+      <Section
+        title="Data, Privacy & Reset"
+        description="All UI preferences and API keys stay local to your browser. No credentials are written to disk by the Next.js server."
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-elevated rounded-lg border border-border">
+          <div>
+            <p className="text-sm font-medium text-text-primary">Reset all browser settings</p>
+            <p className="text-xs text-text-muted mt-0.5">
+              Clears tokens, Groq key, workspace directory, search history, and atmosphere/motion preferences.
+            </p>
           </div>
+          <Button size="sm" variant="danger" onClick={clearAllData}>
+            Reset All Settings
+          </Button>
         </div>
       </Section>
-
-      {/* About */}
-      <div className="text-xs text-text-muted border-t border-border pt-4 leading-relaxed">
-        <p><strong className="text-text-secondary">REPOSOUL</strong> — Open Source Resurrection Workbench</p>
-        <p className="mt-1">GitHub tokens are stored in <code className="bg-elevated px-1 rounded">sessionStorage</code> (tab-scoped, cleared when the tab closes). The workspace directory preference is stored in <code className="bg-elevated px-1 rounded">localStorage</code> (browser-persisted).</p>
-        <p className="mt-1">The Groq API key is stored in <code className="bg-elevated px-1 rounded">localStorage</code> and is sent to the Next.js application server on each AI search request so the server can call the Groq API on your behalf. It is not stored server-side, is not logged, and is not shared with any third party other than Groq.</p>
-      </div>
-    </div>
+    </PageEnter>
   );
 }

@@ -2,20 +2,43 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  Compass,
+  TerminalSquare,
+  ScrollText,
+  SlidersHorizontal,
+  ArrowRight,
+  CheckCircle2,
+  AlertTriangle,
+  Sparkles,
+} from 'lucide-react';
 import { GraveyardCard } from '@/components/GraveyardCard';
+import { SoulMascot } from '@/components/SoulMascot';
+import { SoulGuide } from '@/components/SoulGuide';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { PageEnter } from '@/components/MotionPrimitives';
 import { useToken } from '@/lib/token-context';
+import { parseOwnerRepo } from '@/lib/format';
+import { triggerHaptic } from '@/lib/haptics';
 
 export default function CryptPage() {
-  const { token, hasToken } = useToken();
+  const router = useRouter();
+  const { hasToken, tokenFromOAuth } = useToken();
+
   const [quickRepo, setQuickRepo] = useState('');
+  const [quickError, setQuickError] = useState('');
   const [savedRepos, setSavedRepos] = useState<any[]>([]);
   const [recentWorkspaces, setRecentWorkspaces] = useState<any[]>([]);
-  const [loadingSaved, setLoadingSaved] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
+  const [groqSet, setGroqSet] = useState(false);
 
   const fetchData = useCallback(async () => {
-    setLoadingSaved(true);
+    setLoading(true);
+    setFetchError('');
     try {
       const [savedRes, wsRes] = await Promise.allSettled([
         fetch('/api/saved-repos'),
@@ -27,14 +50,19 @@ export default function CryptPage() {
       }
       if (wsRes.status === 'fulfilled' && wsRes.value.ok) {
         const d = await wsRes.value.json();
-        setRecentWorkspaces((d.workspaces ?? []).slice(0, 3));
+        setRecentWorkspaces((d.workspaces ?? []).slice(0, 4));
       }
+    } catch (e: any) {
+      setFetchError(e?.message ?? 'Failed to load dashboard state');
     } finally {
-      setLoadingSaved(false);
+      setLoading(false);
     }
   }, []);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => {
+    setGroqSet(!!localStorage.getItem('reposoul:groq-api-key'));
+    fetchData();
+  }, [fetchData]);
 
   async function unsave(id: string) {
     await fetch(`/api/saved-repos?id=${id}`, { method: 'DELETE' });
@@ -43,122 +71,208 @@ export default function CryptPage() {
 
   function handleQuick(e: React.FormEvent) {
     e.preventDefault();
-    const q = quickRepo.trim();
-    if (!q) return;
-    const ghUrl = q.match(/(?:https?:\/\/)?github\.com\/([^/\s]+\/[^/\s]+)/i);
-    const repo = ghUrl ? ghUrl[1] : q;
-    if (repo.includes('/')) {
-      const [o, r] = repo.split('/');
-      window.location.href = `/investigate/${o}/${r}`;
+    setQuickError('');
+    const parsed = parseOwnerRepo(quickRepo);
+    if (!parsed) {
+      triggerHaptic('warning');
+      setQuickError('Enter a valid owner/repo slug or GitHub URL (e.g. facebook/flux or https://github.com/owner/repo).');
+      return;
     }
+    triggerHaptic('tap');
+    router.push(`/investigate/${parsed.owner}/${parsed.repo}`);
   }
 
-  return (
-    <div className="flex flex-col gap-10 animate-fade-in">
+  const isQuiet = !loading && savedRepos.length === 0 && recentWorkspaces.length === 0;
 
-      {/* Page heading */}
-      <section className="pt-2 pb-0">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
+  return (
+    <PageEnter className="flex flex-col gap-8">
+      {/* Header with Soul Idle / Sleeping */}
+      <section className="flex flex-col md:flex-row md:items-center justify-between gap-5 pt-1">
+        <div className="flex items-center gap-4">
+          <SoulMascot
+            state={isQuiet ? 'sleeping' : 'idle'}
+            size="md"
+            priority
+          />
           <div>
-            <h1 className="font-display text-5xl text-text-primary leading-none" style={{ letterSpacing: '-0.02em' }}>
-              The Crypt
-            </h1>
-            <p className="text-text-muted text-sm mt-2 leading-relaxed" style={{ fontSize: '11px', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-              Open Source Resurrection Workbench
-            </p>
+            <p className="section-label">Open Source Resurrection Workbench</p>
+            <h1 className="page-title text-4xl sm:text-5xl mt-1">The Crypt</h1>
           </div>
-          {!hasToken && (
-            <div className="bg-warning/10 border border-warning/30 rounded px-3 py-2 text-xs text-warning max-w-xs">
-              No GitHub token set.{' '}
-              <Link href="/setup" className="underline hover:text-text-primary transition-colors">
-                Complete setup
-              </Link>{' '}
-              to avoid rate limits.
-            </div>
-          )}
+        </div>
+
+        {/* Status pills (never color-only) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium ${
+              hasToken
+                ? 'bg-success/10 border-success/30 text-success'
+                : 'bg-warning/10 border-warning/35 text-warning'
+            }`}
+          >
+            {hasToken ? <CheckCircle2 className="w-3.5 h-3.5" aria-hidden /> : <AlertTriangle className="w-3.5 h-3.5" aria-hidden />}
+            <span>{hasToken ? (tokenFromOAuth ? 'GitHub OAuth Connected' : 'GitHub Token Ready') : 'GitHub Unauthenticated (60/hr)'}</span>
+          </span>
+
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium ${
+              groqSet
+                ? 'bg-primary/10 border-primary/35 text-primary'
+                : 'bg-surface border-border text-text-secondary'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" aria-hidden />
+            <span>{groqSet ? 'Groq AI Ready' : 'Deterministic Search'}</span>
+          </span>
         </div>
       </section>
 
-      {/* Quick exhume */}
-      <section className="bg-surface border border-border rounded-lg p-5">
-        <div className="text-text-muted text-xs uppercase tracking-widest mb-3" style={{ fontSize: '10px' }}>
-          Quick Exhume
+      {/* Token configuration warning */}
+      {!hasToken && (
+        <div
+          role="status"
+          className="bg-warning/10 border border-warning/35 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5 text-xs sm:text-sm text-warning">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+            <span>
+              No GitHub token configured. You are limited to 60 API requests/hour and private or deep dependency checks may be throttled.
+            </span>
+          </div>
+          <Link href="/setup" className="shrink-0">
+            <Button size="sm" variant="secondary">Configure in The Ritual</Button>
+          </Link>
         </div>
-        <form onSubmit={handleQuick} className="flex gap-2">
+      )}
+
+      {fetchError && (
+        <ErrorBanner
+          title="Could not load Crypt status"
+          error={fetchError}
+          onRetry={fetchData}
+        />
+      )}
+
+      {/* Quick Exhume */}
+      <section className="bg-surface border border-border rounded-lg p-5">
+        <label htmlFor="quick-exhume-input" className="section-label block mb-2.5">
+          Quick Exhume — Direct Autopsy
+        </label>
+        <form onSubmit={handleQuick} className="flex flex-col sm:flex-row gap-2.5">
           <input
+            id="quick-exhume-input"
             type="text"
             value={quickRepo}
-            onChange={e => setQuickRepo(e.target.value)}
+            onChange={e => {
+              setQuickRepo(e.target.value);
+              if (quickError) setQuickError('');
+            }}
             placeholder="owner/repo or https://github.com/owner/repo"
-            className="flex-1 bg-elevated border border-border rounded px-3 py-2 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-primary transition-colors font-mono"
+            className="flex-1 bg-elevated border border-border rounded-lg px-3.5 py-2.5 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-primary transition-colors font-mono min-h-[42px]"
           />
-          <Button type="submit" disabled={!quickRepo.trim()}>Investigate</Button>
+          <Button type="submit" disabled={!quickRepo.trim()}>
+            <span>Investigate</span>
+            <ArrowRight className="w-4 h-4" aria-hidden />
+          </Button>
         </form>
-        <p className="text-text-muted mt-2" style={{ fontSize: '10px' }}>
-          Or{' '}
-          <Link href="/discover" className="text-primary hover:underline">
-            search the graveyard
-          </Link>{' '}
-          with natural language.
-        </p>
+        {quickError ? (
+          <p className="text-xs text-error mt-2">{quickError}</p>
+        ) : (
+          <p className="text-xs text-text-muted mt-2">
+            Have an idea instead of a repo name?{' '}
+            <Link href="/discover" className="text-primary hover:underline">
+              Search The Graveyard with natural language
+            </Link>
+            .
+          </p>
+        )}
       </section>
 
       <div className="grid gap-6 lg:grid-cols-3">
-
-        {/* Active workspaces */}
-        <section className="lg:col-span-1 bg-surface border border-border rounded-lg p-4 flex flex-col gap-3">
+        {/* Resurrection Chambers */}
+        <section className="lg:col-span-1 bg-surface border border-border rounded-lg p-5 flex flex-col gap-3.5">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm text-text-primary">Resurrection Chambers</h2>
-            <Link href="/workspaces" className="text-primary text-xs hover:underline">All →</Link>
+            <h2 className="font-display text-lg text-text-primary">Resurrection Chambers</h2>
+            <Link href="/workspaces" className="text-primary text-xs hover:underline font-medium">
+              All chambers →
+            </Link>
           </div>
-          {recentWorkspaces.length === 0 ? (
-            <div className="text-center py-8 text-text-muted">
-              <div className="text-3xl mb-2 opacity-30" aria-hidden>🔮</div>
-              <p className="text-xs">No active workspaces.</p>
-              <p className="text-xs mt-1">
-                Run{' '}
-                <code className="bg-elevated px-1 rounded font-mono text-text-secondary">
-                  reposoul workspace owner/repo
-                </code>
-              </p>
+
+          {loading ? (
+            <div className="flex justify-center py-8"><Spinner /></div>
+          ) : recentWorkspaces.length === 0 ? (
+            <div className="text-center py-6 px-3 flex flex-col items-center gap-3 border border-dashed border-border rounded-lg">
+              <SoulMascot state="sleeping" size="sm" />
+              <div>
+                <p className="text-xs font-medium text-text-secondary">No active workspaces</p>
+                <p className="text-xs text-text-muted mt-1">
+                  Run{' '}
+                  <code className="bg-elevated px-1.5 py-0.5 rounded font-mono text-text-secondary">
+                    reposoul workspace owner/repo
+                  </code>{' '}
+                  or create one from a Blueprint.
+                </p>
+              </div>
             </div>
           ) : (
-            recentWorkspaces.map(ws => (
-              <Link
-                key={ws.id}
-                href={`/workspaces/${ws.id}`}
-                className="flex items-start gap-2.5 p-2.5 rounded bg-elevated border border-border hover:border-primary/30 transition-colors group"
-              >
-                <span className={`mt-0.5 h-2 w-2 rounded-full flex-shrink-0 ${
-                  ws.status === 'ready' ? 'bg-success' :
-                  ws.status === 'missing' ? 'bg-text-muted' : 'bg-error'
-                }`} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-text-primary group-hover:text-primary transition-colors truncate">{ws.repository}</p>
-                  <p className="text-text-muted truncate font-mono" style={{ fontSize: '10px' }}>{ws.workspacePath?.split(/[\\/]/).pop()}</p>
-                </div>
-              </Link>
-            ))
+            <div className="flex flex-col gap-2">
+              {recentWorkspaces.map(ws => (
+                <Link
+                  key={ws.id}
+                  href={`/workspaces/${ws.id}`}
+                  onClick={() => triggerHaptic('card')}
+                  className="tactile-card flex items-start gap-2.5 p-3 rounded-md bg-elevated border border-border group"
+                >
+                  <span
+                    className={`mt-1.5 h-2 w-2 rounded-full flex-shrink-0 ${
+                      ws.status === 'ready'
+                        ? 'bg-success'
+                        : ws.status === 'missing'
+                          ? 'bg-text-muted'
+                          : 'bg-error'
+                    }`}
+                    aria-hidden
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium text-text-primary group-hover:text-primary transition-colors truncate">
+                        {ws.repository}
+                      </p>
+                      <span className="text-[10px] font-mono uppercase text-text-muted shrink-0">
+                        {ws.status}
+                      </span>
+                    </div>
+                    <p className="text-text-muted truncate font-mono text-[11px] mt-0.5">
+                      {ws.workspacePath?.split(/[\\/]/).pop()}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
           )}
         </section>
 
-        {/* Quick navigation */}
-        <section className="lg:col-span-2 grid grid-cols-2 gap-3 content-start">
+        {/* Shortcut cards */}
+        <section className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3.5 content-start">
           {[
-            { href: '/discover',   icon: '🪦', label: 'The Graveyard',   desc: 'Search abandoned repositories' },
-            { href: '/workspaces', icon: '🔮', label: 'Workspaces',       desc: 'Manage resurrection chambers' },
-            { href: '/setup',      icon: '📜', label: 'The Ritual',       desc: 'Configure REPOSOUL' },
-            { href: '/settings',   icon: '⚙', label: 'Control Room',     desc: 'Tokens and preferences' },
-          ].map(item => (
+            { href: '/discover',   Icon: Compass,           label: 'The Graveyard',   desc: 'Natural-language search for abandoned GitHub projects' },
+            { href: '/workspaces', Icon: TerminalSquare,    label: 'Workspaces',      desc: 'Clone status, git diffs, live SSE events & Kiro IDE' },
+            { href: '/setup',      Icon: ScrollText,        label: 'The Ritual',      desc: 'Guided setup for Node, Git, tokens & MCP tools' },
+            { href: '/settings',   Icon: SlidersHorizontal, label: 'Control Room',    desc: 'Credentials, Atmosphere presets, motion & haptics' },
+          ].map(({ href, Icon, label, desc }) => (
             <Link
-              key={item.href}
-              href={item.href}
-              className="bg-surface border border-border rounded-lg p-4 flex flex-col gap-2 hover:border-primary/30 hover:bg-elevated transition-all group"
+              key={href}
+              href={href}
+              onClick={() => triggerHaptic('card')}
+              className="tactile-card bg-surface border border-border rounded-lg p-5 flex items-start gap-3.5 group"
             >
-              <span className="text-2xl" aria-hidden>{item.icon}</span>
-              <div>
-                <p className="font-display text-sm text-text-primary group-hover:text-primary transition-colors">{item.label}</p>
-                <p className="text-text-muted mt-0.5" style={{ fontSize: '11px' }}>{item.desc}</p>
+              <div className="w-10 h-10 rounded-lg bg-elevated border border-border flex items-center justify-center text-primary shrink-0 group-hover:border-primary/40 transition-colors">
+                <Icon className="w-5 h-5" aria-hidden />
+              </div>
+              <div className="min-w-0">
+                <p className="font-display text-base text-text-primary group-hover:text-primary transition-colors">
+                  {label}
+                </p>
+                <p className="text-text-secondary text-xs mt-1 leading-relaxed">{desc}</p>
               </div>
             </Link>
           ))}
@@ -166,36 +280,39 @@ export default function CryptPage() {
       </div>
 
       {/* Preserved souls */}
-      {(loadingSaved || savedRepos.length > 0) && (
+      {(loading || savedRepos.length > 0) && (
         <section>
           <div className="flex items-center justify-between mb-5">
-            <h2 className="font-display text-xl text-text-primary">Preserved Souls</h2>
-            <span className="text-text-muted text-xs">{savedRepos.length} preserved</span>
+            <h2 className="font-display text-2xl text-text-primary">Preserved Souls</h2>
+            <Link href="/saved" className="text-xs text-primary hover:underline font-medium">
+              View all ({savedRepos.length}) →
+            </Link>
           </div>
-          {loadingSaved ? (
+          {loading ? (
             <div className="flex justify-center py-8"><Spinner /></div>
           ) : (
-            <div className="grid gap-x-6 gap-y-14 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+            <div className="grid gap-x-6 gap-y-14 grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
               {savedRepos.map((entry: any, i: number) => (
-                <GraveyardCard key={entry.id} repo={entry.repository} index={i} isSaved onSave={() => unsave(entry.id)} />
+                <GraveyardCard
+                  key={entry.id}
+                  repo={entry.repository}
+                  index={i}
+                  isSaved
+                  onSave={() => unsave(entry.id)}
+                />
               ))}
             </div>
           )}
         </section>
       )}
 
-      {/* Soul Guide hint */}
-      <div className="flex items-start gap-3 bg-surface border border-border/50 rounded-lg px-4 py-3">
-        <span className="text-lg animate-soul-bob shrink-0" aria-hidden>👁</span>
-        <p className="text-text-muted text-xs leading-relaxed">
-          <span className="font-display text-text-secondary text-sm block mb-0.5">Soul Guide</span>
-          {savedRepos.length === 0 && recentWorkspaces.length === 0
-            ? 'The graveyard is quiet. Search for abandoned repositories to begin the resurrection ritual.'
-            : recentWorkspaces.length > 0
-              ? 'A workspace is open. The resurrection ritual has begun.'
-              : 'You have preserved souls. Open one to investigate or generate a revival blueprint.'}
-        </p>
-      </div>
-    </div>
+      {/* Soul Guide activity panel */}
+      <SoulGuide
+        hasToken={hasToken}
+        hasWorkspaces={recentWorkspaces.length > 0}
+        hasSavedRepos={savedRepos.length > 0}
+        hasError={!!fetchError}
+      />
+    </PageEnter>
   );
 }

@@ -1,30 +1,38 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import {
+  Star,
+  GitFork,
+  AlertCircle,
+  Clock,
+  Scale,
+  ArrowRight,
+  Info,
+  ShieldAlert,
+  Package,
+} from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ScoreRing } from '@/components/ui/ScoreRing';
-import { Spinner } from '@/components/ui/Spinner';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { SoulMascot } from '@/components/SoulMascot';
+import { PageEnter } from '@/components/MotionPrimitives';
 import { useToken } from '@/lib/token-context';
 import { analyzeRepository } from '@/lib/api';
+import { formatScore, formatCompactNumber, formatAgeFromDays } from '@/lib/format';
+import { triggerHaptic } from '@/lib/haptics';
 
 type Tab = 'overview' | 'dependencies' | 'community';
 
-function SeverityBadge({ value }: { value: string }) {
-  const map: Record<string, 'error' | 'warning' | 'success' | 'muted'> = {
-    critical: 'error', high: 'error', moderate: 'warning', low: 'muted', unknown: 'muted',
-  };
-  return <Badge variant={map[value] ?? 'muted'}>{value}</Badge>;
-}
-
 function MetricRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex justify-between items-center py-2 border-b border-border/50 last:border-0">
-      <span className="text-sm text-text-secondary">{label}</span>
-      <span className="text-sm text-text-primary font-medium">{value}</span>
+    <div className="flex justify-between items-center gap-4 py-2.5 border-b border-border/60 last:border-0">
+      <span className="text-xs sm:text-sm text-text-secondary">{label}</span>
+      <span className="text-xs sm:text-sm text-text-primary font-medium font-mono text-right">{value}</span>
     </div>
   );
 }
@@ -37,34 +45,47 @@ export default function InvestigatePage() {
 
   const { token } = useToken();
   const [analysis, setAnalysis] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [tab, setTab] = useState<Tab>('overview');
+  const [loading, setLoading]   = useState(true);
+  const [error, setError]       = useState('');
+  const [tab, setTab]           = useState<Tab>('overview');
 
-  useEffect(() => {
+  const runAnalysis = useCallback(() => {
     setLoading(true);
+    setError('');
     analyzeRepository(fullName, token)
       .then((data: any) => setAnalysis(data))
-      .catch((err: any) => setError(err.message))
+      .catch((err: any) => setError(err?.message ?? 'Repository autopsy failed'))
       .finally(() => setLoading(false));
   }, [fullName, token]);
 
+  useEffect(() => {
+    runAnalysis();
+  }, [runAnalysis]);
+
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 gap-4">
-        <Spinner size="lg" />
-        <p className="text-text-muted text-sm">Analysing {fullName}...</p>
+      <div className="bg-surface border border-border rounded-lg py-20 px-6 flex flex-col items-center justify-center gap-4 text-center">
+        <SoulMascot
+          state="analyst"
+          size="lg"
+          priority
+          label="Performing Autopsy"
+          message={`Fetching repository metadata, issue cadence, and dependency manifests for ${fullName}…`}
+        />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-error/10 border border-error/30 rounded-lg p-6 text-center">
-        <p className="text-error font-semibold mb-1">Analysis failed</p>
-        <p className="text-sm text-text-secondary">{error}</p>
-        <Link href="/" className="mt-4 inline-block text-sm text-primary hover:underline">Back to search</Link>
-      </div>
+      <ErrorBanner
+        title={`Autopsy failed for ${fullName}`}
+        error={error}
+        likelyCause="Repository may not exist, may be private without token scope, or GitHub API rate limit was exceeded."
+        onRetry={runAnalysis}
+        backHref="/discover"
+        backLabel="Back to The Graveyard"
+      />
     );
   }
 
@@ -72,86 +93,148 @@ export default function InvestigatePage() {
 
   const a = analysis;
   const r = a.repository ?? {};
-  const lastPushed = r.pushed_at ? new Date(r.pushed_at) : null;
-  const ageYears = a.lastCommitAge ? (a.lastCommitAge / 365).toFixed(1) : '—';
-
-  // Recommendation colour
-  const recColor: Record<string, string> = {
-    revive: 'text-success', fork: 'text-warning', monitor: 'text-primary', archive: 'text-error',
-  };
+  const dep = a.dependencyAnalysis;
+  const abandonmentScore    = formatScore(a.abandonmentScore);
+  const revivalPotential    = formatScore(a.revivalPotential);
+  const communityEngagement = formatScore(a.communityEngagement);
+  const marketRelevance     = formatScore(a.marketRelevance);
+  const ageLabel            = formatAgeFromDays(a.lastCommitAge);
 
   return (
-    <div className="flex flex-col gap-6 animate-fade-in">
-      {/* Page heading — The Autopsy Room */}
-      <div>
-        <div className="text-text-muted uppercase tracking-widest mb-1" style={{ fontSize: '9px' }}>
-          The Autopsy Room
-        </div>
-        <h1 className="font-display text-4xl text-text-primary leading-none" style={{ letterSpacing: '-0.02em' }}>
-          {repo}
-        </h1>
-        <p className="text-text-muted text-xs mt-1 font-mono">{owner}</p>
-      </div>
-
+    <PageEnter className="flex flex-col gap-6">
       {/* Breadcrumb */}
-      <nav className="text-sm text-text-muted flex items-center gap-2">
-        <Link href="/" className="hover:text-primary transition-colors">Discover</Link>
+      <nav aria-label="Breadcrumb" className="text-xs text-text-muted flex items-center gap-2">
+        <Link href="/discover" className="hover:text-primary transition-colors">The Graveyard</Link>
         <span>/</span>
-        <span className="text-text-primary font-mono">{fullName}</span>
+        <span className="text-text-secondary font-mono">{fullName}</span>
+        <span>/</span>
+        <span className="text-text-primary">Autopsy</span>
       </nav>
 
-      {/* Header card */}
+      {/* Header with Soul Analyst (single <h1> on page) */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <SoulMascot state="analyst" size="md" priority />
+          <div>
+            <p className="section-label">The Autopsy Room</p>
+            <h1 className="page-title text-3xl sm:text-5xl mt-1">{repo}</h1>
+            <p className="text-text-secondary text-xs mt-1 font-mono">{owner}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/blueprint/${owner}/${repo}`}>
+            <Button size="sm" variant="primary">
+              <span>Generate Blueprint</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      {/* Repository Identity Card */}
       <Card glow>
         <div className="flex flex-col sm:flex-row sm:items-start gap-4">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap mb-1">
-              <h1 className="text-xl font-bold text-text-primary font-mono">{fullName}</h1>
+            <div className="flex items-center gap-2 flex-wrap mb-2">
+              <a
+                href={`https://github.com/${fullName}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-base sm:text-lg font-bold text-text-primary hover:text-primary font-mono transition-colors"
+              >
+                {fullName}
+              </a>
               {r.archived && <Badge variant="warning">archived</Badge>}
               {r.language && <Badge variant="primary">{r.language}</Badge>}
+              {a.scoringMethod && (
+                <Badge variant="muted">model: {a.scoringMethod}</Badge>
+              )}
             </div>
             {r.description && (
               <p className="text-sm text-text-secondary leading-relaxed mb-3">{r.description}</p>
             )}
-            <div className="flex items-center gap-4 text-xs text-text-muted flex-wrap">
-              <span>⭐ {r.stargazers_count?.toLocaleString()}</span>
-              <span>🍴 {r.forks_count?.toLocaleString()}</span>
-              <span>{r.open_issues_count} open issues</span>
-              {lastPushed && <span>Last active {ageYears}y ago</span>}
-              {r.license && <span>{r.license.name}</span>}
+            <div className="flex items-center gap-4 text-xs text-text-secondary flex-wrap font-mono">
+              <span className="inline-flex items-center gap-1">
+                <Star className="w-3.5 h-3.5 text-warning" aria-hidden />
+                {formatCompactNumber(r.stargazers_count)} stars
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <GitFork className="w-3.5 h-3.5 text-text-muted" aria-hidden />
+                {formatCompactNumber(r.forks_count)} forks
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 text-text-muted" aria-hidden />
+                {r.open_issues_count ?? 0} open issues
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-text-muted" aria-hidden />
+                {ageLabel} since push
+              </span>
+              {r.license?.name && (
+                <span className="inline-flex items-center gap-1">
+                  <Scale className="w-3.5 h-3.5 text-text-muted" aria-hidden />
+                  {r.license.name}
+                </span>
+              )}
             </div>
-          </div>
-          <div className="flex flex-col items-center sm:items-end gap-2">
-            {a.scoringMethod && (
-              <Badge variant="muted">{a.scoringMethod}</Badge>
-            )}
-            <Link href={`/blueprint/${owner}/${repo}`}>
-              <Button size="sm" variant="primary">Generate Blueprint</Button>
-            </Link>
           </div>
         </div>
       </Card>
 
-      {/* Score rings */}
+      {/* Score Rings */}
       <Card>
-        <CardHeader>
-          <CardTitle>Scores</CardTitle>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <CardTitle>Diagnostic Scores (0–100)</CardTitle>
+            <CardDescription className="text-xs flex items-center gap-1.5 mt-1">
+              <Info className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden />
+              <span>
+                Heuristic indicators derived from commit recency, issue responsiveness, star/fork ratios, and dependency manifests ({a.scoringMethod ?? 'rule-based'}).
+              </span>
+            </CardDescription>
+          </div>
         </CardHeader>
-        <div className="flex flex-wrap gap-6 justify-around">
-          <ScoreRing value={a.abandonmentScore ?? 0} label="Abandonment" />
-          <ScoreRing value={a.revivalPotential ?? 0} label="Revival Potential" />
-          <ScoreRing value={a.communityEngagement ?? 0} label="Community" />
-          <ScoreRing value={a.marketRelevance ?? 0} label="Market Relevance" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 py-2">
+          <ScoreRing
+            value={abandonmentScore}
+            label="Abandonment"
+            hint="Higher score indicates longer inactivity, unaddressed issues, or archive status."
+          />
+          <ScoreRing
+            value={revivalPotential}
+            label="Revival Potential"
+            hint="Estimated based on community demand, project maturity, license, and dependency health."
+          />
+          <ScoreRing
+            value={communityEngagement}
+            label="Community"
+            hint="Estimated from stars-to-forks ratio, watchers, and recent issue discussion."
+          />
+          <ScoreRing
+            value={marketRelevance}
+            label="Market Relevance"
+            hint="Estimated from ecosystem popularity and repository metadata."
+          />
         </div>
       </Card>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-border pb-0">
+      <div className="flex gap-1 border-b border-border overflow-x-auto" role="tablist" aria-label="Autopsy sections">
         {(['overview', 'dependencies', 'community'] as Tab[]).map(t => (
           <button
             key={t}
-            onClick={() => setTab(t)}
-            className={`px-4 py-2 text-sm font-medium capitalize border-b-2 -mb-px transition-colors ${
-              tab === t ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text-primary'
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => {
+              triggerHaptic('tap');
+              setTab(t);
+            }}
+            className={`tactile-btn px-4 py-2.5 text-sm font-medium capitalize border-b-2 -mb-px transition-colors whitespace-nowrap ${
+              tab === t
+                ? 'border-primary text-primary'
+                : 'border-transparent text-text-muted hover:text-text-primary'
             }`}
           >
             {t}
@@ -163,33 +246,54 @@ export default function InvestigatePage() {
       {tab === 'overview' && (
         <div className="grid gap-4 sm:grid-cols-2 animate-slide-up">
           <Card>
-            <CardHeader><CardTitle>Repository metrics</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Repository Evidence</CardTitle></CardHeader>
             <div>
-              <MetricRow label="Stars" value={r.stargazers_count?.toLocaleString()} />
-              <MetricRow label="Forks" value={r.forks_count?.toLocaleString()} />
-              <MetricRow label="Open issues" value={r.open_issues_count} />
-              <MetricRow label="Last commit age" value={`${a.lastCommitAge} days (${ageYears}y)`} />
-              <MetricRow label="Technical complexity" value={
-                <Badge variant={a.technicalComplexity === 'high' ? 'error' : a.technicalComplexity === 'medium' ? 'warning' : 'success'}>
-                  {a.technicalComplexity}
-                </Badge>
-              } />
-              <MetricRow label="Issue response time" value={
-                a.issueResponseTime < 0 ? '—' : `${Math.round(a.issueResponseTime)} days avg`
-              } />
+              <MetricRow label="Stars" value={(r.stargazers_count ?? 0).toLocaleString()} />
+              <MetricRow label="Forks" value={(r.forks_count ?? 0).toLocaleString()} />
+              <MetricRow label="Open issues" value={(r.open_issues_count ?? 0).toLocaleString()} />
+              <MetricRow label="Last commit age" value={`${a.lastCommitAge ?? 0} days (${ageLabel})`} />
+              <MetricRow
+                label="Technical complexity"
+                value={
+                  <Badge variant={a.technicalComplexity === 'high' ? 'error' : a.technicalComplexity === 'medium' ? 'warning' : 'success'}>
+                    {a.technicalComplexity ?? 'unknown'}
+                  </Badge>
+                }
+              />
+              <MetricRow
+                label="Avg issue close time"
+                value={a.issueResponseTime < 0 ? 'Insufficient closed issues' : `${Math.round(a.issueResponseTime)} days`}
+              />
+              <MetricRow
+                label="Dependency health"
+                value={
+                  <Badge variant={
+                    a.dependencyHealth === 'excellent' || a.dependencyHealth === 'good'
+                      ? 'success'
+                      : a.dependencyHealth === 'fair'
+                        ? 'warning'
+                        : a.dependencyHealth === 'unknown'
+                          ? 'muted'
+                          : 'error'
+                  }>
+                    {a.dependencyHealth ?? 'unknown'}
+                  </Badge>
+                }
+              />
             </div>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Assessment</CardTitle></CardHeader>
-            <div>
+            <CardHeader><CardTitle>Technical Assessment</CardTitle></CardHeader>
+            <div className="space-y-5">
               {a.reasons?.length > 0 && (
-                <div className="mb-4">
-                  <p className="text-xs uppercase tracking-wider text-text-muted mb-2">Signals</p>
-                  <ul className="space-y-1.5">
-                    {a.reasons.map((r: string, i: number) => (
-                      <li key={i} className="flex items-start gap-2 text-sm text-text-secondary">
-                        <span className="text-warning mt-0.5 shrink-0">▸</span>{r}
+                <div>
+                  <p className="section-label mb-2">Observed Abandonment Signals</p>
+                  <ul className="space-y-2">
+                    {a.reasons.map((reason: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2 text-xs sm:text-sm text-text-secondary">
+                        <span className="text-warning mt-0.5 shrink-0 font-mono">▸</span>
+                        <span>{reason}</span>
                       </li>
                     ))}
                   </ul>
@@ -197,11 +301,12 @@ export default function InvestigatePage() {
               )}
               {a.recommendations?.length > 0 && (
                 <div>
-                  <p className="text-xs uppercase tracking-wider text-text-muted mb-2">Recommendations</p>
-                  <ul className="space-y-1.5">
-                    {a.recommendations.map((r: string, i: number) => (
-                      <li key={i} className="flex items-start gap-2 text-sm text-text-secondary">
-                        <span className="text-primary mt-0.5 shrink-0">→</span>{r}
+                  <p className="section-label mb-2">Recommended Next Actions</p>
+                  <ul className="space-y-2">
+                    {a.recommendations.map((rec: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2 text-xs sm:text-sm text-text-secondary">
+                        <span className="text-primary mt-0.5 shrink-0 font-mono">→</span>
+                        <span>{rec}</span>
                       </li>
                     ))}
                   </ul>
@@ -216,51 +321,144 @@ export default function InvestigatePage() {
       {tab === 'dependencies' && (
         <Card className="animate-slide-up">
           <CardHeader>
-            <CardTitle>Dependency Health</CardTitle>
-            <CardDescription>
-              Run <code className="font-mono text-primary">reposoul analyze {fullName} --output json</code> for full dependency data.
-            </CardDescription>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Package className="w-4 h-4 text-primary" aria-hidden />
+                  <span>Dependency Health</span>
+                </CardTitle>
+                <CardDescription>
+                  Manifest inspection from repository root.
+                </CardDescription>
+              </div>
+              {dep && (
+                <Badge variant={dep.criticalVulnerabilities > 0 ? 'error' : dep.outdatedDependencies > 0 ? 'warning' : 'success'}>
+                  Health score: {formatScore(dep.healthScore)}/100 ({dep.dependencyHealth})
+                </Badge>
+              )}
+            </div>
           </CardHeader>
-          <div className="text-center py-8 text-text-muted">
-            <p className="mb-2">Detailed dependency analysis is available via CLI.</p>
-            <Link href={`/blueprint/${owner}/${repo}`}>
-              <Button variant="secondary" size="sm">View in Blueprint</Button>
-            </Link>
-          </div>
+
+          {dep && dep.totalDependencies > 0 ? (
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="bg-elevated border border-border rounded-lg p-3">
+                  <div className="text-[11px] text-text-muted">Total packages</div>
+                  <div className="text-xl font-bold font-mono text-text-primary mt-0.5">{dep.totalDependencies}</div>
+                </div>
+                <div className="bg-elevated border border-border rounded-lg p-3">
+                  <div className="text-[11px] text-text-muted">Outdated</div>
+                  <div className="text-xl font-bold font-mono text-warning mt-0.5">{dep.outdatedDependencies}</div>
+                </div>
+                <div className="bg-elevated border border-border rounded-lg p-3">
+                  <div className="text-[11px] text-text-muted">Vulnerable</div>
+                  <div className="text-xl font-bold font-mono text-error mt-0.5">{dep.vulnerableDependencies}</div>
+                </div>
+                <div className="bg-elevated border border-border rounded-lg p-3">
+                  <div className="text-[11px] text-text-muted">Critical CVEs</div>
+                  <div className="text-xl font-bold font-mono text-error mt-0.5">{dep.criticalVulnerabilities}</div>
+                </div>
+              </div>
+
+              {dep.dependencies?.length > 0 && (
+                <div className="overflow-x-auto" data-lenis-prevent>
+                  <table className="w-full text-xs sm:text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-text-muted">
+                        <th className="pb-2 font-medium">Package</th>
+                        <th className="pb-2 font-medium">Current</th>
+                        <th className="pb-2 font-medium">Latest</th>
+                        <th className="pb-2 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dep.dependencies.slice(0, 20).map((d: any) => (
+                        <tr key={`${d.name}-${d.type}`} className="border-b border-border/50 last:border-0">
+                          <td className="py-2 font-mono text-text-primary">{d.name}</td>
+                          <td className="py-2 font-mono text-text-muted">{d.currentVersion}</td>
+                          <td className="py-2 font-mono text-text-secondary">{d.latestVersion ?? '—'}</td>
+                          <td className="py-2">
+                            {d.vulnerabilities?.length > 0 ? (
+                              <Badge variant="error">
+                                <ShieldAlert className="w-3 h-3 mr-1" aria-hidden />
+                                {d.vulnerabilities.length} vuln
+                              </Badge>
+                            ) : d.isOutdated ? (
+                              <Badge variant="warning">outdated</Badge>
+                            ) : (
+                              <Badge variant="success">current</Badge>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {dep.recommendations?.length > 0 && (
+                <div className="bg-elevated border border-border rounded-lg p-4">
+                  <p className="section-label mb-2">Dependency Recommendations</p>
+                  <ul className="space-y-1.5 text-xs text-text-secondary">
+                    {dep.recommendations.map((rec: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="text-primary">→</span>
+                        <span>{rec}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="text-center py-8 text-text-secondary space-y-3">
+              <p className="text-sm">
+                No recognized manifest dependencies were parsed remotely for <span className="font-mono">{fullName}</span>.
+              </p>
+              <p className="text-xs text-text-muted">
+                Clone the workspace or inspect via CLI:{' '}
+                <code className="font-mono text-primary bg-elevated px-1.5 py-0.5 rounded">
+                  reposoul analyze {fullName} --output json
+                </code>
+              </p>
+            </div>
+          )}
         </Card>
       )}
 
       {/* Community tab */}
       {tab === 'community' && (
         <Card className="animate-slide-up">
-          <CardHeader><CardTitle>Community signals</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Community Signals</CardTitle></CardHeader>
           <div>
-            <MetricRow label="Engagement score" value={`${a.communityEngagement}/100`} />
-            <MetricRow label="Market relevance" value={`${a.marketRelevance}/100`} />
-            <MetricRow label="Stars" value={r.stargazers_count?.toLocaleString()} />
-            <MetricRow label="Forks" value={r.forks_count?.toLocaleString()} />
-            <MetricRow label="Issue response" value={a.issueResponseTime < 0 ? 'No data' : `${Math.round(a.issueResponseTime)} days`} />
-            <MetricRow label="Watchers" value={r.watchers_count?.toLocaleString()} />
+            <MetricRow label="Community engagement (estimated)" value={`${communityEngagement} / 100`} />
+            <MetricRow label="Market relevance (estimated)" value={`${marketRelevance} / 100`} />
+            <MetricRow label="Stars" value={(r.stargazers_count ?? 0).toLocaleString()} />
+            <MetricRow label="Forks" value={(r.forks_count ?? 0).toLocaleString()} />
+            <MetricRow label="Watchers" value={(r.watchers_count ?? 0).toLocaleString()} />
+            <MetricRow
+              label="Issue response average"
+              value={a.issueResponseTime < 0 ? 'No closed issues sampled' : `${Math.round(a.issueResponseTime)} days`}
+            />
           </div>
         </Card>
       )}
 
-      {/* Next-step CTA — connects Investigation to Blueprint */}
-      {analysis && (
-        <div className="bg-surface border border-border rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold text-text-primary">Ready to plan the revival?</p>
-            <p className="text-xs text-text-muted mt-0.5">
-              Generate a structured revival blueprint with prioritised tasks, risk assessment, and dependency upgrades.
-            </p>
-          </div>
-          <div className="flex gap-2 flex-shrink-0">
-            <Link href={`/blueprint/${owner}/${repo}`}>
-              <Button size="sm">Generate blueprint</Button>
-            </Link>
-          </div>
+      {/* Next-step CTA */}
+      <div className="bg-surface border border-border rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-text-primary">Ready to architect the revival?</p>
+          <p className="text-xs text-text-secondary mt-0.5">
+            Generate a prioritized blueprint with risk mitigation, dependency targets, and Kiro workspace launch.
+          </p>
         </div>
-      )}
-    </div>
+        <Link href={`/blueprint/${owner}/${repo}`} className="shrink-0">
+          <Button size="sm">
+            <span>Generate Blueprint</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+          </Button>
+        </Link>
+      </div>
+    </PageEnter>
   );
 }

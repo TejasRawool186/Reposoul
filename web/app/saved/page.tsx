@@ -2,9 +2,13 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { RefreshCw } from 'lucide-react';
 import { GraveyardCard } from '@/components/GraveyardCard';
+import { SoulMascot } from '@/components/SoulMascot';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { PageEnter } from '@/components/MotionPrimitives';
 
 export default function PreservedSoulsPage() {
   const [repos, setRepos]     = useState<any[]>([]);
@@ -26,7 +30,9 @@ export default function PreservedSoulsPage() {
     }
   }, []);
 
-  useEffect(() => { fetchSaved(); }, [fetchSaved]);
+  useEffect(() => {
+    fetchSaved();
+  }, [fetchSaved]);
 
   async function unsave(id: string) {
     await fetch(`/api/saved-repos?id=${id}`, { method: 'DELETE' });
@@ -34,62 +40,61 @@ export default function PreservedSoulsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-8 animate-fade-in">
-
+    <PageEnter className="flex flex-col gap-8">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="font-display text-5xl text-text-primary leading-none" style={{ letterSpacing: '-0.02em' }}>
-            Preserved Souls
-          </h1>
-          <p className="text-text-muted mt-2" style={{ fontSize: '11px', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-            Your shortlisted repositories
-          </p>
+        <div className="flex items-center gap-4">
+          <SoulMascot state={!loading && repos.length === 0 ? 'sleeping' : 'idle'} size="md" priority />
+          <div>
+            <p className="section-label">Shortlisted Candidates</p>
+            <h1 className="page-title text-4xl sm:text-5xl mt-1">Preserved Souls</h1>
+          </div>
         </div>
         {repos.length > 0 && (
-          <Button size="sm" variant="secondary" onClick={fetchSaved}>Refresh</Button>
+          <Button size="sm" variant="secondary" onClick={fetchSaved}>
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden />
+            Refresh
+          </Button>
         )}
       </div>
 
-      {/* Loading */}
       {loading && (
         <div className="flex justify-center py-16">
           <Spinner size="lg" />
         </div>
       )}
 
-      {/* Error */}
       {error && (
-        <div className="bg-error/10 border border-error/30 rounded px-4 py-3 text-sm text-error">
-          {error}
-        </div>
+        <ErrorBanner
+          title="Could not load Preserved Souls"
+          error={error}
+          onRetry={fetchSaved}
+        />
       )}
 
-      {/* Empty state */}
       {!loading && repos.length === 0 && !error && (
-        <div className="text-center py-24 border border-dashed border-border rounded-lg flex flex-col items-center gap-4">
-          <div className="text-6xl opacity-20" aria-hidden>👻</div>
+        <div className="bg-surface border border-dashed border-border rounded-lg py-20 px-6 flex flex-col items-center text-center gap-4">
+          <SoulMascot state="sleeping" size="lg" />
           <div>
-            <p className="font-display text-xl text-text-muted">No preserved souls</p>
-            <p className="text-text-muted text-sm mt-1">
-              Save repositories from search results to shortlist them here.
+            <p className="font-display text-2xl text-text-primary">No preserved souls yet</p>
+            <p className="text-text-secondary text-sm mt-1 max-w-md">
+              Bookmark promising abandoned repositories from The Graveyard to keep them ready for autopsy and revival.
             </p>
           </div>
           <Link href="/discover">
-            <Button size="sm">Search the graveyard</Button>
+            <Button size="sm">Explore The Graveyard</Button>
           </Link>
         </div>
       )}
 
-      {/* Grid */}
       {!loading && repos.length > 0 && (
         <>
-          <div className="flex items-center justify-between">
-            <span className="text-text-muted text-xs">
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <span className="text-text-secondary text-xs font-mono">
               {repos.length} soul{repos.length !== 1 ? 's' : ''} preserved
             </span>
           </div>
-          <div className="grid gap-x-6 gap-y-14 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+          <div className="grid gap-x-6 gap-y-14 grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {repos.map((entry: any, i: number) => (
               <GraveyardCard
                 key={entry.id}
@@ -102,6 +107,6 @@ export default function PreservedSoulsPage() {
           </div>
         </>
       )}
-    </div>
+    </PageEnter>
   );
 }
