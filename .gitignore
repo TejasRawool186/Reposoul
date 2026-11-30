@@ -4,25 +4,21 @@
 
 # Dependencies
 node_modules/
-
-# Build output — compiled JavaScript + declaration files
-dist/
-
-# Next.js dashboard build output
-web/.next/
 web/node_modules/
 
-# ── Secrets and environment variables ──────────────────────
-.env
-.env.local
-.env.development
-.env.production
-.env.staging
-.env.test
-# .env.example is INTENTIONALLY NOT ignored — commit it
-# .env.local.example is INTENTIONALLY NOT ignored — commit it
+# Build output
+dist/
+web/.next/
+web/out/
 
-# ── Logs ───────────────────────────────────────────────────
+# Secrets and environment variables
+.env
+.env.*
+web/.env*
+!.env.example
+!web/.env.example
+
+# Logs
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -30,22 +26,24 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# ── Runtime data ───────────────────────────────────────────
+# Runtime data
 pids
 *.pid
 *.seed
 *.pid.lock
 
-# ── Test and coverage output ───────────────────────────────
+# Test and coverage output
 coverage/
 .nyc_output/
 test-results/
+playwright-report/
 *.lcov
 
-# ── TypeScript build info ──────────────────────────────────
+# TypeScript build info
 *.tsbuildinfo
+web/tsconfig.tsbuildinfo
 
-# ── OS generated files ─────────────────────────────────────
+# OS generated files
 .DS_Store
 .DS_Store?
 ._*
@@ -55,7 +53,7 @@ ehthumbs.db
 Thumbs.db
 desktop.ini
 
-# ── Editor and IDE files ───────────────────────────────────
+# Editor and IDE files
 .vscode/
 .idea/
 *.swp
@@ -71,25 +69,10 @@ desktop.ini
 *.launch
 .settings/
 
-# ── Temporary files ────────────────────────────────────────
+# Temporary files & caches
 *.tmp
 *.temp
 .tmp/
 .temp/
-
-# ── Package manager lockfile alternatives ──────────────────
-# (we use npm; keep package-lock.json)
-yarn.lock
-pnpm-lock.yaml
-.pnp.*
-
-# Temporary external UI research references
+.vercel/
 .ui-references/
-# ── Keep these ─────────────────────────────────────────────
-# .kiro/          — Kiro project steering and specs
-# reports/        — Phase audit and completion reports
-# assets/         — Brand assets and design tokens
-# data/           — ML model data and training samples
-# LICENSE         — Upstream MIT license
-# NOTICE.md       — Attribution
-# .env.example    — Credentials template (no real values)

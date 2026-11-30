@@ -6,13 +6,12 @@ on:
   pull_request:
     branches: [main]
 
-# Least-privilege permissions — read-only by default
 permissions:
   contents: read
 
 jobs:
-  ci:
-    name: Build, Lint, Test
+  core-ci:
+    name: Core CLI & Services (${{ matrix.node-version }})
     runs-on: ubuntu-latest
 
     strategy:
@@ -37,7 +36,6 @@ jobs:
 
       - name: Lint
         run: npm run lint
-        # Lint is informational in Phase 2 — warnings are expected
         continue-on-error: true
 
       - name: Build
@@ -56,6 +54,42 @@ jobs:
           name: coverage-report
           path: coverage/
           retention-days: 7
+
+  web-ci:
+    name: Web Workbench (Next.js)
+    runs-on: ubuntu-latest
+    needs: core-ci
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+
+      - name: Install root dependencies & build dist/
+        run: npm ci && npm run build
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Type-check web
+        working-directory: web
+        run: npm run typecheck
+
+      - name: Build web production bundle
+        working-directory: web
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktcGxhY2Vob2xkZXIuY2xlcmsuYWNjb3VudHMuZGV2JA
+          CLERK_SECRET_KEY: sk_test_ci_placeholder_value_not_real
+        run: npm run build
 
   security:
     name: Security audit
@@ -76,7 +110,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Audit production dependencies
-        # Only fail on production dependency vulnerabilities (not devDependencies)
-        # --omit=dev ensures the Vitest/tinypool advisory does not block CI
+      - name: Audit root production dependencies
+        run: npm audit --omit=dev
+
+      - name: Audit web production dependencies
+        working-directory: web
         run: npm audit --omit=dev
