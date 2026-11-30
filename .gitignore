@@ -83,6 +83,8 @@ yarn.lock
 pnpm-lock.yaml
 .pnp.*
 
+# Temporary external UI research references
+.ui-references/
 # ── Keep these ─────────────────────────────────────────────
 # .kiro/          — Kiro project steering and specs
 # reports/        — Phase audit and completion reports
