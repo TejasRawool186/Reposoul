@@ -9,22 +9,26 @@
 :root {
   color-scheme: dark;
 
-  --bg:         #09090B;
-  --surface:    #121216;
-  --elevated:   #1B1A20;
-  --border:     #2A2630;
+  --bg:           #09090B;
+  --surface:      #121216;
+  --elevated:     #1B1A20;
+  --border:       #2A2630;
+  --border-sub:   #1E1C23;
 
-  --primary:    #F97316;
-  --blood:      #991B1B;
-  --blood-glow: rgba(153,27,27,0.25);
+  --primary:      #F97316;
+  --primary-h:    #EA6C10;
+  --soul-purple:  #8B5CF6;
+  --blood:        #991B1B;
+  --blood-glow:   rgba(153,27,27,0.25);
 
-  --text-1:     #E7E5E4;
-  --text-2:     #A8A29E;
-  --text-3:     #57534E;
+  --text-1:       #E7E5E4;
+  --text-2:       #A8A29E;
+  --text-3:       #857F7B;
+  --text-subtle:  #57534E;
 
-  --success:    #65A30D;
-  --warning:    #CA8A04;
-  --error:      #DC2626;
+  --success:      #84CC16;
+  --warning:      #EAB308;
+  --error:        #EF4444;
 
   /* Tombstone palette */
   --tomb-0: #a4adb2;
@@ -33,6 +37,11 @@
   --tomb-3: #f4ecdf;
   --tomb-4: #cdbdf3;
   --tomb-5: #8fa2ab;
+
+  /* Halloween.js controlled theme hooks — sit below dialogs/popovers (z-50) */
+  --halloween-color: rgba(168, 162, 158, 0.24);
+  --halloween-page-z-index: 15;
+  --halloween-page-opacity: 0.45;
 
   /* SVG grain — adapted from github-graveyard reference (MIT) */
   --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
@@ -45,7 +54,8 @@
   html {
     background-color: var(--bg);
     color: var(--text-1);
-    scroll-behavior: smooth;
+    /* Lenis manages smooth scrolling on editorial routes; keep native instant for nested/workbench routes */
+    scroll-behavior: auto;
   }
 
   body {
@@ -54,15 +64,17 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     background-color: var(--bg);
+    color: var(--text-1);
+    overflow-x: hidden;
   }
 
   /* Scrollbar */
-  ::-webkit-scrollbar       { width: 5px; height: 5px; }
+  ::-webkit-scrollbar       { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: var(--bg); }
   ::-webkit-scrollbar-thumb { background: #3a3540; border-radius: 3px; }
   ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
 
-  /* Focus ring */
+  /* Accessible focus ring */
   :focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
@@ -70,12 +82,12 @@
 
   /* Selection */
   ::selection {
-    background-color: rgba(249,115,22,0.25);
+    background-color: rgba(249,115,22,0.28);
     color: var(--text-1);
   }
 }
 
-/* ── Typography utilities ──────────────────────────────────────────────────── */
+/* ── Typography & Reusable Utilities ───────────────────────────────────────── */
 @layer components {
   .font-display {
     font-family: 'IM Fell English', Georgia, serif;
@@ -89,8 +101,21 @@
     font-weight: 400;
   }
 
+  .section-label {
+    @apply text-[11px] font-medium uppercase tracking-[0.14em] text-text-muted;
+  }
+
+  /* Tactile interaction primitives */
+  .tactile-btn {
+    @apply transition-all duration-150 ease-out active:scale-[0.97] cursor-pointer select-none;
+    touch-action: manipulation;
+  }
+
+  .tactile-card {
+    @apply transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/35 active:translate-y-0 active:scale-[0.995];
+  }
+
   /* ── Atmospheric grain overlay ───────────────────────────────────────────── */
-  /* Adapted from github-graveyard globals.css (MIT license, lassiecoder) */
   .grain-overlay::after {
     content: "";
     position: absolute;
@@ -98,39 +123,15 @@
     z-index: 0;
     pointer-events: none;
     background-image: var(--grain);
-    opacity: 0.12;
+    opacity: 0.1;
     mix-blend-mode: overlay;
-  }
-
-  /* ── CRT scanline overlay ─────────────────────────────────────────────────── */
-  /* Adapted from hauntedweb ghost.css (MIT license, iduyguay) */
-  .crt-lines::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    pointer-events: none;
-    background: repeating-linear-gradient(
-      0deg,
-      transparent 0 2px,
-      rgba(0,0,0,0.04) 2px 3px
-    );
-  }
-
-  .crt-vignette::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 99;
-    pointer-events: none;
-    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.35) 100%);
   }
 
   /* ── Page heading with display font ──────────────────────────────────────── */
   .page-title {
     font-family: 'IM Fell English', Georgia, serif;
     font-weight: 400;
-    line-height: 1;
+    line-height: 1.04;
     color: var(--text-1);
     letter-spacing: -0.02em;
   }
@@ -143,34 +144,26 @@
   .blueprint-prose h2,
   .blueprint-prose h3 { @apply text-text-primary font-semibold mb-2 mt-4; }
 
-  /* ── Score ring ───────────────────────────────────────────────────────────── */
-  .score-ring {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
   /* ── Tombstone animations (adapted from github-graveyard, MIT) ───────────── */
   .plot {
     --i: 0;
-    animation: rise 0.8s cubic-bezier(0.2, 0.9, 0.25, 1.1) both;
-    animation-delay: calc(min(var(--i), 20) * 60ms);
+    animation: rise 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.1) both;
+    animation-delay: calc(min(var(--i), 16) * 45ms);
   }
 
   @keyframes rise {
-    from { opacity: 0; transform: translateY(40px); }
+    from { opacity: 0; transform: translateY(28px); }
     to   { opacity: 1; transform: translateY(0); }
   }
 
   .stone-wrap {
-    transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
     transform: rotate(calc(var(--tilt, 0) * 1deg));
   }
 
   .plot:hover .stone-wrap,
   .plot:focus-within .stone-wrap {
-    transform: rotate(0deg) translateY(-6px);
+    transform: rotate(0deg) translateY(-5px);
   }
 
   /* Ghost peeker behind tombstone */
@@ -178,34 +171,34 @@
     position: absolute;
     right: 8%;
     top: 32px;
-    width: 30%;
-    max-width: 80px;
+    width: 28%;
+    max-width: 72px;
     z-index: 0;
     transform: translateY(28%) rotate(6deg);
-    transition: transform 0.5s cubic-bezier(0.3, 1.4, 0.5, 1);
+    transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
     pointer-events: none;
-    opacity: 0.75;
+    opacity: 0.72;
   }
 
   .plot:hover .stone-peeker,
   .plot:focus-within .stone-peeker {
-    transform: translateY(-72%) rotate(14deg);
+    transform: translateY(-68%) rotate(12deg);
   }
 
-  /* Tombstone shapes (adapted from github-graveyard, MIT) */
-  .stone-round  { border-radius: 50% 50% 8px 8px / 90px 90px 8px 8px; }
+  /* Tombstone shapes */
+  .stone-round  { border-radius: 50% 50% 8px 8px / 84px 84px 8px 8px; }
   .stone-gothic {
     border-radius: 8px;
-    clip-path: polygon(0 22%, 10% 10%, 30% 3%, 50% 0, 70% 3%, 90% 10%, 100% 22%, 100% 100%, 0 100%);
-    padding-top: 56px;
+    clip-path: polygon(0 20%, 10% 9%, 30% 2.5%, 50% 0, 70% 2.5%, 90% 9%, 100% 20%, 100% 100%, 0 100%);
+    padding-top: 52px;
   }
-  .stone-slab   { border-radius: 18px 18px 6px 6px; }
+  .stone-slab   { border-radius: 16px 16px 6px 6px; }
 
   /* Dirt mound below tombstone */
   .stone-mound {
-    width: 110%;
-    height: 20px;
-    margin-top: -8px;
+    width: 108%;
+    height: 18px;
+    margin-top: -7px;
     border-radius: 50%;
     background: var(--bg);
     position: relative;
@@ -217,10 +210,10 @@
     position: absolute;
     left: 10%;
     right: 10%;
-    top: -8px;
-    height: 11px;
+    top: -7px;
+    height: 10px;
     background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='12' viewBox='0 0 40 12'><path d='M2 12 L4 4 L6 12 M9 12 L12 1 L13 12 M17 12 L18 5 L21 12 M25 12 L28 0 L29 12 M33 12 L35 4 L38 12' stroke='%23232028' stroke-width='2' fill='none'/></svg>") repeat-x;
-    background-size: 40px 11px;
+    background-size: 40px 10px;
   }
 
   /* ── Sidebar navigation ───────────────────────────────────────────────────── */
@@ -231,19 +224,41 @@
   }
 
   .nav-item-active {
-    @apply text-primary bg-primary/8;
+    @apply text-primary bg-primary/10;
   }
 
   /* ── Status dot ───────────────────────────────────────────────────────────── */
-  .status-dot-ok       { @apply h-1.5 w-1.5 rounded-full bg-success; }
-  .status-dot-warn     { @apply h-1.5 w-1.5 rounded-full bg-warning; }
-  .status-dot-error    { @apply h-1.5 w-1.5 rounded-full bg-error; }
-  .status-dot-inactive { @apply h-1.5 w-1.5 rounded-full bg-text-muted; }
+  .status-dot-ok       { @apply h-2 w-2 rounded-full bg-success; }
+  .status-dot-warn     { @apply h-2 w-2 rounded-full bg-warning; }
+  .status-dot-error    { @apply h-2 w-2 rounded-full bg-error; }
+  .status-dot-inactive { @apply h-2 w-2 rounded-full bg-text-muted; }
 
   /* ── Soul guide glow ──────────────────────────────────────────────────────── */
   .soul-guide-glow {
-    filter: drop-shadow(0 0 8px rgba(249,115,22,0.3));
+    filter: drop-shadow(0 0 10px rgba(249,115,22,0.28)) drop-shadow(0 0 16px rgba(139,92,246,0.16));
   }
+}
+
+/* ── Halloween.js theme integration & safety overrides ─────────────────────── */
+body.halloween-preset-haunted {
+  --halloween-color: rgba(168, 162, 158, 0.22);
+  --halloween-page-z-index: 15;
+  --halloween-page-opacity: 0.42;
+}
+
+body.halloween-preset-nightmare {
+  --halloween-color: rgba(249, 115, 22, 0.28);
+  --halloween-page-z-index: 15;
+  --halloween-page-opacity: 0.65;
+}
+
+/* Ensure user-forced reduced motion overrides animations cleanly */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration:        0.001ms !important;
+  animation-iteration-count: 1       !important;
+  transition-duration:       0.001ms !important;
 }
 
 /* ── Skip to main content (accessibility) ─────────────────────────────────── */
@@ -271,6 +286,4 @@
     animation-iteration-count: 1      !important;
     transition-duration:      0.001ms !important;
   }
-  .crt-lines::after,
-  .crt-vignette::before { display: none; }
 }
