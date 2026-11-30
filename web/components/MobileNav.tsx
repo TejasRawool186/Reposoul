@@ -17,12 +17,12 @@ import { SoulMascot } from './SoulMascot';
 import { triggerHaptic } from '@/lib/haptics';
 
 const NAV = [
-  { href: '/dashboard',  Icon: LayoutDashboard,   label: 'The Crypt',            sub: 'Overview' },
-  { href: '/discover',   Icon: Compass,           label: 'The Graveyard',        sub: 'Discover' },
-  { href: '/saved',      Icon: Bookmark,          label: 'Preserved Souls',      sub: 'Saved Repositories' },
-  { href: '/workspaces', Icon: TerminalSquare,    label: 'Resurrection Chamber', sub: 'Workspaces' },
-  { href: '/setup',      Icon: ScrollText,        label: 'The Ritual',           sub: 'Setup Guide' },
-  { href: '/settings',   Icon: SlidersHorizontal, label: 'Control Room',         sub: 'Settings' },
+  { href: '/dashboard', Icon: LayoutDashboard, label: 'The Crypt', sub: 'Overview' },
+  { href: '/discover', Icon: Compass, label: 'The Graveyard', sub: 'Discover' },
+  { href: '/saved', Icon: Bookmark, label: 'Preserved Souls', sub: 'Saved Repositories' },
+  { href: '/workspaces', Icon: TerminalSquare, label: 'Resurrection Chamber', sub: 'Workspaces' },
+  { href: '/setup', Icon: ScrollText, label: 'The Ritual', sub: 'Setup Guide' },
+  { href: '/settings', Icon: SlidersHorizontal, label: 'Control Room', sub: 'Settings' },
 ];
 
 export function MobileNav() {
@@ -78,9 +78,8 @@ export function MobileNav() {
         role="dialog"
         aria-label="Navigation menu"
         aria-modal="true"
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-surface border-r border-border flex flex-col md:hidden transition-transform duration-300 ${
-          open ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-surface border-r border-border flex flex-col md:hidden transition-transform duration-300 ${open ? 'translate-x-0' : '-translate-x-full'
+          }`}
       >
         <div className="flex items-center justify-between px-4 py-4 border-b border-border">
           <Link href="/" className="flex items-center gap-2.5" onClick={() => setOpen(false)}>
@@ -109,11 +108,10 @@ export function MobileNav() {
                 key={item.href}
                 href={item.href}
                 onClick={() => triggerHaptic('tap')}
-                className={`tactile-btn flex items-center gap-3 px-3 py-2.5 rounded-md transition-all duration-150 ${
-                  active
-                    ? 'text-primary bg-primary/10 border border-primary/25'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-elevated border border-transparent'
-                }`}
+                className={`tactile-btn flex items-center gap-3 px-3 py-2.5 rounded-md transition-all duration-150 ${active
+                  ? 'text-primary bg-primary/10 border border-primary/25'
+                  : 'text-text-secondary hover:text-text-primary hover:bg-elevated border border-transparent'
+                  }`}
                 aria-current={active ? 'page' : undefined}
               >
                 <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-primary' : 'text-text-muted'}`} aria-hidden />

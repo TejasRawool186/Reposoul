@@ -2,9 +2,42 @@
 
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
+import { HauntedCreatures } from './HauntedCreatures';
 
 export type AtmospherePreset = 'calm' | 'haunted' | 'nightmare';
 export type MotionPreference = 'system' | 'reduce' | 'full';
+export type CreatureFrequency = 'rare' | 'normal' | 'frequent';
+export type CreatureSpeed = 'slow' | 'normal' | 'fast';
+export type CreaturePlacement = 'left' | 'right' | 'alternating';
+
+export interface HauntedVisibilityConfig {
+  enabled: boolean;
+  opacity: number;
+  scale: number;
+  speed: CreatureSpeed;
+  frequency: CreatureFrequency;
+  placement: CreaturePlacement;
+  landingOnly?: boolean;
+}
+
+export const DEFAULT_WITCH_CONFIG: HauntedVisibilityConfig = {
+  enabled: true,
+  opacity: 0.55,
+  scale: 150,
+  speed: 'normal',
+  frequency: 'normal',
+  placement: 'left',
+  landingOnly: true,
+};
+
+export const DEFAULT_SPIDER_CONFIG: HauntedVisibilityConfig = {
+  enabled: true,
+  opacity: 0.48,
+  scale: 64,
+  speed: 'normal',
+  frequency: 'normal',
+  placement: 'alternating',
+};
 
 export interface AtmosphereContextValue {
   preset: AtmospherePreset;
@@ -23,6 +56,11 @@ export interface AtmosphereContextValue {
   setVibrationEnabled: (v: boolean) => void;
   previewInSettings: boolean;
   setPreviewInSettings: (v: boolean) => void;
+  witchConfig: HauntedVisibilityConfig;
+  setWitchConfig: (patch: Partial<HauntedVisibilityConfig>) => void;
+  spiderConfig: HauntedVisibilityConfig;
+  setSpiderConfig: (patch: Partial<HauntedVisibilityConfig>) => void;
+  resetCreatureConfigs: () => void;
   routeLabel: string;
 }
 
@@ -35,12 +73,16 @@ const MOTION_KEY = 'reposoul:motion-preference';
 const SMOOTH_SCROLL_KEY = 'reposoul:smooth-scroll';
 const HAPTICS_KEY = 'reposoul:haptics-enabled';
 const VIBRATION_KEY = 'reposoul:vibration-enabled';
+const WITCH_CFG_KEY = 'reposoul:creature-witch';
+const SPIDER_CFG_KEY = 'reposoul:creature-spider';
 
+/**
+ * Only halloween.js ambient corner webs, blinking eyes, and tombstones are managed via body classes.
+ * Flying witch & top-down spider are powered by dedicated REPOSOUL assets in HauntedCreatures.
+ */
 const ALL_HALLOWEEN_CLASSES = [
   'halloween',
   'halloween-eyes',
-  'halloween-witches',
-  'halloween-spider-drop',
   'halloween-tombstones',
   'halloween-screen-left-top',
   'halloween-screen-right-top',
@@ -55,7 +97,6 @@ const ALL_HALLOWEEN_CLASSES = [
 
 interface RouteEffectProfile {
   label: string;
-  /** Maximum atmosphere intensity appropriate for this route's ergonomics */
   capPreset: AtmospherePreset;
   hauntedClasses: string[];
   nightmareClasses: string[];
@@ -71,9 +112,9 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
       label: 'Landing — Haunted Showcase',
       capPreset: 'nightmare',
       hauntedClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-spider-drop', 'halloween-tombstones', 'halloween-intensity-normal'],
+      nightmareClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-tombstones', 'halloween-intensity-normal'],
       embers: 10,
-      vignetteOpacity: 0.34,
+      vignetteOpacity: 0.32,
     };
   }
   if (pathname === '/dashboard') {
@@ -81,7 +122,7 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
       label: 'The Crypt — Haunted',
       capPreset: 'nightmare',
       hauntedClasses: ['halloween', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-spider-drop', 'halloween-intensity-normal'],
+      nightmareClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-intensity-normal'],
       embers: 7,
       vignetteOpacity: 0.28,
     };
@@ -91,7 +132,7 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
       label: 'The Graveyard — Graveyard Mist',
       capPreset: 'nightmare',
       hauntedClasses: ['halloween', 'halloween-screen-left-top', 'halloween-tombstones', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-bottom', 'halloween-tombstones', 'halloween-spider-drop', 'halloween-intensity-normal'],
+      nightmareClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-bottom', 'halloween-tombstones', 'halloween-intensity-normal'],
       embers: 8,
       vignetteOpacity: 0.3,
     };
@@ -164,7 +205,7 @@ function getRouteProfile(pathname: string): RouteEffectProfile {
       label: 'Control Room — Calm Default',
       capPreset: 'calm',
       hauntedClasses: ['halloween', 'halloween-screen-right-top', 'halloween-intensity-subtle'],
-      nightmareClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-spider-drop', 'halloween-intensity-normal'],
+      nightmareClasses: ['halloween', 'halloween-screen-left-top', 'halloween-screen-right-top', 'halloween-eyes', 'halloween-intensity-normal'],
       embers: 5,
       vignetteOpacity: 0.22,
     };
@@ -186,33 +227,76 @@ const PRESET_ORDER: Record<AtmospherePreset, number> = {
 };
 
 const EMBER_SEEDS = [
-  { left: '8%',  delay: '0s',   dur: '9s',   size: 3 },
-  { left: '19%', delay: '2.1s', dur: '11s',  size: 2 },
-  { left: '31%', delay: '4.5s', dur: '8.5s', size: 3 },
-  { left: '44%', delay: '1.2s', dur: '10.5s',size: 2 },
-  { left: '58%', delay: '3.4s', dur: '9.5s', size: 3 },
-  { left: '69%', delay: '0.8s', dur: '12s',  size: 2 },
-  { left: '79%', delay: '5.1s', dur: '8.8s', size: 3 },
-  { left: '89%', delay: '2.7s', dur: '10s',  size: 2 },
-  { left: '14%', delay: '6.3s', dur: '11.2s',size: 2 },
-  { left: '94%', delay: '4.0s', dur: '9.2s', size: 3 },
+  { left: '8%',  delay: '0s',   dur: '9s',    size: 3 },
+  { left: '19%', delay: '2.1s', dur: '11s',   size: 2 },
+  { left: '31%', delay: '4.5s', dur: '8.5s',  size: 3 },
+  { left: '44%', delay: '1.2s', dur: '10.5s', size: 2 },
+  { left: '58%', delay: '3.4s', dur: '9.5s',  size: 3 },
+  { left: '69%', delay: '0.8s', dur: '12s',   size: 2 },
+  { left: '79%', delay: '5.1s', dur: '8.8s',  size: 3 },
+  { left: '89%', delay: '2.7s', dur: '10s',   size: 2 },
+  { left: '14%', delay: '6.3s', dur: '11.2s', size: 2 },
+  { left: '94%', delay: '4.0s', dur: '9.2s',  size: 3 },
 ];
+
+function sanitizeConfig(
+  raw: string | null,
+  defaults: HauntedVisibilityConfig,
+  limits: { minOpacity: number; maxOpacity: number; minScale: number; maxScale: number },
+): HauntedVisibilityConfig {
+  if (!raw) return defaults;
+  try {
+    const parsed = JSON.parse(raw);
+    const opacity =
+      typeof parsed.opacity === 'number'
+        ? Math.min(limits.maxOpacity, Math.max(limits.minOpacity, parsed.opacity))
+        : defaults.opacity;
+    const scale =
+      typeof parsed.scale === 'number'
+        ? Math.min(limits.maxScale, Math.max(limits.minScale, parsed.scale))
+        : defaults.scale;
+    const speed: CreatureSpeed =
+      parsed.speed === 'slow' || parsed.speed === 'normal' || parsed.speed === 'fast'
+        ? parsed.speed
+        : defaults.speed;
+    const frequency: CreatureFrequency =
+      parsed.frequency === 'rare' || parsed.frequency === 'normal' || parsed.frequency === 'frequent'
+        ? parsed.frequency
+        : defaults.frequency;
+    const placement: CreaturePlacement =
+      parsed.placement === 'left' || parsed.placement === 'right' || parsed.placement === 'alternating'
+        ? parsed.placement
+        : defaults.placement;
+    return {
+      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : defaults.enabled,
+      opacity,
+      scale,
+      speed,
+      frequency,
+      placement,
+      landingOnly: typeof parsed.landingOnly === 'boolean' ? parsed.landingOnly : defaults.landingOnly,
+    };
+  } catch {
+    return defaults;
+  }
+}
 
 export function AtmosphereProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/';
 
-  const [mounted, setMounted] = useState(false);
-  const [preset, setPresetState] = useState<AtmospherePreset>('haunted');
-  const [effectsEnabled, setEffectsEnabledState] = useState(true);
-  const [motionMode, setMotionModeState] = useState<MotionPreference>('system');
-  const [systemReduced, setSystemReduced] = useState(false);
+  const [mounted, setMounted]                       = useState(false);
+  const [preset, setPresetState]                    = useState<AtmospherePreset>('haunted');
+  const [effectsEnabled, setEffectsEnabledState]    = useState(true);
+  const [motionMode, setMotionModeState]            = useState<MotionPreference>('system');
+  const [systemReduced, setSystemReduced]           = useState(false);
   const [smoothScrollEnabled, setSmoothScrollEnabledState] = useState(true);
-  const [hapticsEnabled, setHapticsEnabledState] = useState(true);
+  const [hapticsEnabled, setHapticsEnabledState]    = useState(true);
   const [vibrationEnabled, setVibrationEnabledState] = useState(false);
-  const [previewInSettings, setPreviewInSettings] = useState(false);
-  const [halloweenSyncFn, setHalloweenSyncFn] = useState<(() => void) | null>(null);
+  const [previewInSettings, setPreviewInSettings]   = useState(false);
+  const [witchConfig, setWitchConfigState]          = useState<HauntedVisibilityConfig>(DEFAULT_WITCH_CONFIG);
+  const [spiderConfig, setSpiderConfigState]        = useState<HauntedVisibilityConfig>(DEFAULT_SPIDER_CONFIG);
+  const [halloweenSyncFn, setHalloweenSyncFn]       = useState<(() => void) | null>(null);
 
-  // Hydrate persisted preferences & media query
   useEffect(() => {
     setMounted(true);
 
@@ -240,12 +324,28 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
     setHapticsEnabledState(localStorage.getItem(HAPTICS_KEY) !== 'false');
     setVibrationEnabledState(localStorage.getItem(VIBRATION_KEY) === 'true');
 
+    setWitchConfigState(
+      sanitizeConfig(localStorage.getItem(WITCH_CFG_KEY), DEFAULT_WITCH_CONFIG, {
+        minOpacity: 0.1,
+        maxOpacity: 0.75,
+        minScale: 90,
+        maxScale: 200,
+      }),
+    );
+    setSpiderConfigState(
+      sanitizeConfig(localStorage.getItem(SPIDER_CFG_KEY), DEFAULT_SPIDER_CONFIG, {
+        minOpacity: 0.1,
+        maxOpacity: 0.7,
+        minScale: 40,
+        maxScale: 96,
+      }),
+    );
+
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     setSystemReduced(mq.matches);
     const onChange = (e: MediaQueryListEvent) => setSystemReduced(e.matches);
     mq.addEventListener('change', onChange);
 
-    // Load halloween.js once on client
     let cancelled = false;
     import('halloween.js')
       .then(mod => {
@@ -253,9 +353,7 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
           setHalloweenSyncFn(() => mod.default);
         }
       })
-      .catch(() => {
-        // Fallback gracefully if halloween.js fails to load
-      });
+      .catch(() => {});
 
     return () => {
       cancelled = true;
@@ -266,7 +364,6 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
   const prefersReducedMotion =
     motionMode === 'reduce' ? true : motionMode === 'full' ? false : systemReduced;
 
-  // Apply reduced-motion CSS class to <html>
   useEffect(() => {
     if (!mounted) return;
     document.documentElement.classList.toggle('reduce-motion', prefersReducedMotion);
@@ -303,9 +400,41 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
     localStorage.setItem(VIBRATION_KEY, String(v));
   }, []);
 
+  const setWitchConfig = useCallback((patch: Partial<HauntedVisibilityConfig>) => {
+    setWitchConfigState(prev => {
+      const next: HauntedVisibilityConfig = {
+        ...prev,
+        ...patch,
+        opacity: Math.min(0.75, Math.max(0.1, patch.opacity ?? prev.opacity)),
+        scale: Math.min(200, Math.max(90, patch.scale ?? prev.scale)),
+      };
+      localStorage.setItem(WITCH_CFG_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const setSpiderConfig = useCallback((patch: Partial<HauntedVisibilityConfig>) => {
+    setSpiderConfigState(prev => {
+      const next: HauntedVisibilityConfig = {
+        ...prev,
+        ...patch,
+        opacity: Math.min(0.7, Math.max(0.1, patch.opacity ?? prev.opacity)),
+        scale: Math.min(96, Math.max(40, patch.scale ?? prev.scale)),
+      };
+      localStorage.setItem(SPIDER_CFG_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const resetCreatureConfigs = useCallback(() => {
+    setWitchConfigState(DEFAULT_WITCH_CONFIG);
+    setSpiderConfigState(DEFAULT_SPIDER_CONFIG);
+    localStorage.removeItem(WITCH_CFG_KEY);
+    localStorage.removeItem(SPIDER_CFG_KEY);
+  }, []);
+
   const profile = useMemo(() => getRouteProfile(pathname), [pathname]);
 
-  // Determine effective preset for current route
   const effectivePreset: AtmospherePreset = useMemo(() => {
     if (!effectsEnabled || prefersReducedMotion) return 'calm';
     if (pathname.startsWith('/settings') && !previewInSettings) return 'calm';
@@ -313,16 +442,12 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
     return PRESET_ORDER[preset] <= PRESET_ORDER[profile.capPreset] ? preset : profile.capPreset;
   }, [effectsEnabled, prefersReducedMotion, pathname, previewInSettings, preset, profile.capPreset]);
 
-  // Synchronize halloween.js body classes & year-round attributes safely on route/preset change
   useEffect(() => {
     if (!mounted) return;
     const body = document.body;
 
-    // Enable year-round operation (halloween.js defaults to Oct 18 – Nov 2 otherwise)
     body.setAttribute('data-halloween-start', '01-01');
     body.setAttribute('data-halloween-end', '31-12');
-
-    // Reset all prior classes before applying current route's classes
     body.classList.remove(...ALL_HALLOWEEN_CLASSES);
 
     if (effectivePreset === 'haunted' && profile.hauntedClasses.length > 0) {
@@ -334,9 +459,7 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
     if (halloweenSyncFn) {
       try {
         halloweenSyncFn();
-      } catch {
-        // Ignore non-fatal sync error
-      }
+      } catch {}
     }
 
     return () => {
@@ -367,17 +490,19 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
     setVibrationEnabled,
     previewInSettings,
     setPreviewInSettings,
+    witchConfig,
+    setWitchConfig,
+    spiderConfig,
+    setSpiderConfig,
+    resetCreatureConfigs,
     routeLabel: profile.label,
   };
 
   return (
     <AtmosphereContext.Provider value={value}>
-      {children}
-
-      {/* Non-interactive atmospheric layers (strictly pointer-events-none, low z-index) */}
+      {/* Background atmospheric layers (z-0 .. z-1) */}
       {mounted && effectsEnabled && (
-        <div aria-hidden className="fixed inset-0 pointer-events-none z-[5] overflow-hidden">
-          {/* Subtle vignette */}
+        <div aria-hidden className="fixed inset-0 pointer-events-none z-[1] overflow-hidden">
           <div
             className="absolute inset-0 transition-opacity duration-500"
             style={{
@@ -386,7 +511,6 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
             }}
           />
 
-          {/* Portal / Guardian edge aura on relevant routes */}
           {effectivePreset !== 'calm' && profile.portalGlow && (
             <div
               className="absolute inset-x-0 top-0 h-56 opacity-70"
@@ -407,18 +531,16 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
             />
           )}
 
-          {/* Nightmare blood/ember edge glow */}
           {effectivePreset === 'nightmare' && (
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  'radial-gradient(ellipse 75% 45% at 50% -15%, rgba(153,27,27,0.16) 0%, transparent 65%), radial-gradient(ellipse 75% 35% at 50% 115%, rgba(249,115,22,0.11) 0%, transparent 65%)',
+                  'radial-gradient(ellipse 75% 45% at 50% -15%, rgba(153,27,27,0.15) 0%, transparent 65%), radial-gradient(ellipse 75% 35% at 50% 115%, rgba(249,115,22,0.10) 0%, transparent 65%)',
               }}
             />
           )}
 
-          {/* Lightweight CSS-only floating embers (GPU transform + opacity only) */}
           {emberCount > 0 &&
             EMBER_SEEDS.slice(0, emberCount).map((e, idx) => (
               <span
@@ -437,6 +559,21 @@ export function AtmosphereProvider({ children }: { children: React.ReactNode }) 
             ))}
         </div>
       )}
+
+      {/* Witch (z-[2] behind foreground) & Top-down Spider (z-30 safe edge) */}
+      {mounted && (
+        <HauntedCreatures
+          pathname={pathname}
+          effectsEnabled={effectsEnabled}
+          effectivePreset={effectivePreset}
+          prefersReducedMotion={prefersReducedMotion}
+          previewInSettings={previewInSettings}
+          witchConfig={witchConfig}
+          spiderConfig={spiderConfig}
+        />
+      )}
+
+      {children}
     </AtmosphereContext.Provider>
   );
 }
@@ -461,9 +598,13 @@ export function useAtmosphere(): AtmosphereContextValue {
       setVibrationEnabled: () => {},
       previewInSettings: false,
       setPreviewInSettings: () => {},
+      witchConfig: DEFAULT_WITCH_CONFIG,
+      setWitchConfig: () => {},
+      spiderConfig: DEFAULT_SPIDER_CONFIG,
+      setSpiderConfig: () => {},
+      resetCreatureConfigs: () => {},
       routeLabel: 'REPOSOUL',
     };
   }
   return ctx;
 }
-

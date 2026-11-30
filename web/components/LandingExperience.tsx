@@ -57,8 +57,8 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
   const [selectedSoul, setSelectedSoul] = useState<SoulState>('idle');
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-background">
-      {/* Atmospheric backdrop */}
+    <div className="relative min-h-screen overflow-x-hidden bg-transparent">
+      {/* Atmospheric backdrop (z-0 — behind z-[2] witch and z-10 foreground content) */}
       <div aria-hidden className="fixed inset-0 pointer-events-none z-0">
         <div
           className="absolute inset-0"
@@ -131,8 +131,8 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
         </div>
       </nav>
 
-      {/* Hero */}
-      <section className="relative pt-28 sm:pt-32 pb-20 px-5 sm:px-6">
+      {/* Hero (z-10 foreground content stays cleanly above the z-[2] flying witch) */}
+      <section className="relative z-10 pt-28 sm:pt-32 pb-20 px-5 sm:px-6">
         <div className="max-w-5xl mx-auto flex flex-col items-center text-center">
           <div className="mb-5">
             <SoulMascot state="idle" size="hero" priority />

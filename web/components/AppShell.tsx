@@ -31,7 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   if (isLanding) {
-    return <div className="relative z-20">{children}</div>;
+    return <div className="relative z-10">{children}</div>;
   }
 
   if (!mounted) {

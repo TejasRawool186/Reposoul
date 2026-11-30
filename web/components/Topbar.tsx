@@ -16,8 +16,8 @@ export function Topbar() {
   const { isSignedIn } = useUser();
   const { effectivePreset, effectsEnabled } = useAtmosphere();
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft]     = useState('');
-  const [search, setSearch]   = useState('');
+  const [draft, setDraft] = useState('');
+  const [search, setSearch] = useState('');
   const [groqSet, setGroqSet] = useState(false);
   const router = useRouter();
 
@@ -74,11 +74,10 @@ export function Topbar() {
       {/* Connection & Atmosphere indicators (icon + text, never color-only) */}
       <div className="hidden lg:flex items-center gap-2 text-xs" role="status" aria-label="System connection status">
         <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium ${
-            hasToken
-              ? 'border-success/30 bg-success/10 text-success'
-              : 'border-border bg-surface text-text-muted'
-          }`}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium ${hasToken
+            ? 'border-success/30 bg-success/10 text-success'
+            : 'border-border bg-surface text-text-muted'
+            }`}
           title={hasToken ? 'GitHub API authenticated (5,000 req/hr)' : 'Unauthenticated GitHub access (60 req/hr)'}
         >
           {hasToken ? <CheckCircle2 className="w-3 h-3" aria-hidden /> : <AlertCircle className="w-3 h-3" aria-hidden />}
@@ -86,11 +85,10 @@ export function Topbar() {
         </span>
 
         <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium ${
-            groqSet
-              ? 'border-primary/35 bg-primary/10 text-primary'
-              : 'border-border bg-surface text-text-muted'
-          }`}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium ${groqSet
+            ? 'border-primary/35 bg-primary/10 text-primary'
+            : 'border-border bg-surface text-text-muted'
+            }`}
           title={groqSet ? 'Groq AI query understanding active' : 'Deterministic fallback mode'}
         >
           <Sparkles className="w-3 h-3" aria-hidden />

@@ -9,6 +9,9 @@ import {
   useAtmosphere,
   type AtmospherePreset,
   type MotionPreference,
+  type CreatureSpeed,
+  type CreatureFrequency,
+  type CreaturePlacement,
 } from '@/components/AtmosphereProvider';
 import { useToken } from '@/lib/token-context';
 import { isVibrationSupported, triggerHaptic } from '@/lib/haptics';
@@ -104,6 +107,11 @@ export default function SettingsPage() {
     setVibrationEnabled,
     previewInSettings,
     setPreviewInSettings,
+    witchConfig,
+    setWitchConfig,
+    spiderConfig,
+    setSpiderConfig,
+    resetCreatureConfigs,
   } = useAtmosphere();
 
   const [ghDraft, setGhDraft]     = useState('');
@@ -208,6 +216,7 @@ export default function SettingsPage() {
     localStorage.removeItem('reposoul:smooth-scroll');
     localStorage.removeItem('reposoul:haptics-enabled');
     localStorage.removeItem('reposoul:vibration-enabled');
+    resetCreatureConfigs();
     setGroqKey('');
     setWsDir('');
     setPreset('haunted');
@@ -325,6 +334,326 @@ export default function SettingsPage() {
           >
             {previewInSettings ? 'Previewing Preset' : 'Calm Default Active'}
           </button>
+        </div>
+      </Section>
+
+      {/* Haunted Creatures */}
+      <Section
+        id="creatures"
+        title="Haunted Creatures"
+        description="Independently tune opacity, size, speed, frequency, and placement for the Flying Witch and Top-Down Hanging Spider. All settings persist automatically."
+      >
+        {(preset === 'calm' || !effectsEnabled || prefersReducedMotion) && (
+          <div className="bg-warning/10 border border-warning/30 rounded-lg px-3.5 py-2.5 text-xs text-warning flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {prefersReducedMotion
+                ? 'Reduced-motion mode is active — automatic creature animations are paused on live pages.'
+                : !effectsEnabled
+                  ? 'Atmospheric effects are disabled globally — enable them above to show creatures on pages.'
+                  : 'Calm preset is active — switch to Haunted or Nightmare to animate creatures on pages.'}
+            </span>
+            {preset === 'calm' && effectsEnabled && !prefersReducedMotion && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPreset('haunted');
+                  flash('Switched atmosphere preset to Haunted');
+                }}
+                className="underline font-semibold hover:text-text-primary"
+              >
+                Switch to Haunted
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Live Preview Stage */}
+        <div className="relative rounded-lg border border-border bg-background overflow-hidden p-5 min-h-[170px]">
+          <div className="flex items-center justify-between mb-3 relative z-10">
+            <span className="section-label">Live Creature Visibility Preview</span>
+            <span className="text-[11px] font-mono text-text-muted">
+              Witch {Math.round(witchConfig.opacity * 100)}% · Spider {Math.round(spiderConfig.opacity * 100)}%
+            </span>
+          </div>
+
+          {/* Sample foreground UI content — proves readability and z-index layering */}
+          <div className="relative z-10 max-w-sm bg-surface/85 border border-border rounded-md p-3.5">
+            <p className="font-display text-base text-text-primary">Give abandoned software a second life.</p>
+            <p className="text-xs text-text-secondary mt-1">
+              Foreground text and buttons always sit above the witch and remain unobstructed by the corner spider.
+            </p>
+            <span className="inline-block mt-2.5 px-3 py-1 rounded-pill bg-primary text-[#09090B] text-[11px] font-semibold">
+              Sample Primary CTA
+            </span>
+          </div>
+
+          {/* Witch preview (behind sample card z-[2]) */}
+          {witchConfig.enabled && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute top-7 right-16 z-[2]"
+              style={{
+                width: `${Math.round(witchConfig.scale * 0.62)}px`,
+                opacity: witchConfig.opacity,
+              }}
+            >
+              <img
+                src={prefersReducedMotion ? '/mascot/static/haunted-witch.png' : '/mascot/haunted-witch.gif'}
+                alt=""
+                width={437}
+                height={399}
+                className="w-full h-auto object-contain"
+              />
+            </div>
+          )}
+
+          {/* Spider preview (top edge with CSS web thread z-20) */}
+          {spiderConfig.enabled && (
+            <div
+              aria-hidden
+              className={`pointer-events-none absolute top-0 z-20 flex flex-col items-center ${
+                spiderConfig.placement === 'left' ? 'left-4' : 'right-4'
+              }`}
+              style={{ width: `${Math.round(spiderConfig.scale * 0.78)}px` }}
+            >
+              <div
+                className="w-px"
+                style={{
+                  height: '46px',
+                  opacity: spiderConfig.opacity * 0.85,
+                  background: 'linear-gradient(to bottom, rgba(226,232,240,0.6), rgba(226,232,240,0.28))',
+                }}
+              />
+              <img
+                src={prefersReducedMotion ? '/mascot/static/haunted-spider-topview.png' : '/mascot/haunted-spider-topview.gif'}
+                alt=""
+                width={437}
+                height={399}
+                className="w-full h-auto object-contain"
+                style={{
+                  marginTop: `-${Math.round(spiderConfig.scale * 0.78 * 0.2)}px`,
+                  opacity: spiderConfig.opacity,
+                }}
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          {/* Flying Witch Controls */}
+          <div className="bg-elevated border border-border rounded-lg p-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-text-primary">Flying Witch</h3>
+                <p className="text-[11px] text-text-muted">Left-to-right background broom flight</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={witchConfig.enabled}
+                onClick={() => {
+                  triggerHaptic('tap');
+                  setWitchConfig({ enabled: !witchConfig.enabled });
+                }}
+                className={`tactile-btn px-3 py-1 rounded border text-xs font-semibold ${
+                  witchConfig.enabled
+                    ? 'border-primary/40 bg-primary/15 text-primary'
+                    : 'border-border bg-surface text-text-muted'
+                }`}
+              >
+                {witchConfig.enabled ? 'On' : 'Off'}
+              </button>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <label htmlFor="witch-opacity" className="text-text-secondary">Opacity (10–75%)</label>
+                <span className="font-mono text-text-primary">{Math.round(witchConfig.opacity * 100)}%</span>
+              </div>
+              <input
+                id="witch-opacity"
+                type="range"
+                min={10}
+                max={75}
+                step={1}
+                value={Math.round(witchConfig.opacity * 100)}
+                onChange={e => setWitchConfig({ opacity: Number(e.target.value) / 100 })}
+                className="w-full accent-primary cursor-pointer"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <label htmlFor="witch-size" className="text-text-secondary">Desktop size</label>
+                <span className="font-mono text-text-primary">{witchConfig.scale}px</span>
+              </div>
+              <input
+                id="witch-size"
+                type="range"
+                min={90}
+                max={200}
+                step={5}
+                value={witchConfig.scale}
+                onChange={e => setWitchConfig({ scale: Number(e.target.value) })}
+                className="w-full accent-primary cursor-pointer"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label htmlFor="witch-speed" className="text-text-secondary block mb-1">Flight speed</label>
+                <select
+                  id="witch-speed"
+                  value={witchConfig.speed}
+                  onChange={e => setWitchConfig({ speed: e.target.value as CreatureSpeed })}
+                  className="w-full bg-surface border border-border rounded px-2.5 py-1.5 text-text-primary focus:outline-none focus:border-primary"
+                >
+                  <option value="slow">Slow (12s)</option>
+                  <option value="normal">Normal (10s)</option>
+                  <option value="fast">Fast (8s)</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="witch-freq" className="text-text-secondary block mb-1">Frequency</label>
+                <select
+                  id="witch-freq"
+                  value={witchConfig.frequency}
+                  onChange={e => setWitchConfig({ frequency: e.target.value as CreatureFrequency })}
+                  className="w-full bg-surface border border-border rounded px-2.5 py-1.5 text-text-primary focus:outline-none focus:border-primary"
+                >
+                  <option value="rare">Rare</option>
+                  <option value="normal">Normal</option>
+                  <option value="frequent">Frequent</option>
+                </select>
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between gap-2 pt-1 text-xs cursor-pointer">
+              <span className="text-text-secondary">Landing page only</span>
+              <input
+                type="checkbox"
+                checked={witchConfig.landingOnly ?? true}
+                onChange={e => setWitchConfig({ landingOnly: e.target.checked })}
+                className="accent-primary h-4 w-4 cursor-pointer"
+              />
+            </label>
+          </div>
+
+          {/* Hanging Spider Controls */}
+          <div className="bg-elevated border border-border rounded-lg p-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-text-primary">Hanging Spider (Top-Down)</h3>
+                <p className="text-[11px] text-text-muted">Vertical web thread descent &amp; retract</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={spiderConfig.enabled}
+                onClick={() => {
+                  triggerHaptic('tap');
+                  setSpiderConfig({ enabled: !spiderConfig.enabled });
+                }}
+                className={`tactile-btn px-3 py-1 rounded border text-xs font-semibold ${
+                  spiderConfig.enabled
+                    ? 'border-primary/40 bg-primary/15 text-primary'
+                    : 'border-border bg-surface text-text-muted'
+                }`}
+              >
+                {spiderConfig.enabled ? 'On' : 'Off'}
+              </button>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <label htmlFor="spider-opacity" className="text-text-secondary">Opacity (10–70%)</label>
+                <span className="font-mono text-text-primary">{Math.round(spiderConfig.opacity * 100)}%</span>
+              </div>
+              <input
+                id="spider-opacity"
+                type="range"
+                min={10}
+                max={70}
+                step={1}
+                value={Math.round(spiderConfig.opacity * 100)}
+                onChange={e => setSpiderConfig({ opacity: Number(e.target.value) / 100 })}
+                className="w-full accent-primary cursor-pointer"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <label htmlFor="spider-size" className="text-text-secondary">Desktop size</label>
+                <span className="font-mono text-text-primary">{spiderConfig.scale}px</span>
+              </div>
+              <input
+                id="spider-size"
+                type="range"
+                min={40}
+                max={96}
+                step={2}
+                value={spiderConfig.scale}
+                onChange={e => setSpiderConfig({ scale: Number(e.target.value) })}
+                className="w-full accent-primary cursor-pointer"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label htmlFor="spider-speed" className="text-text-secondary block mb-1">Descent speed</label>
+                <select
+                  id="spider-speed"
+                  value={spiderConfig.speed}
+                  onChange={e => setSpiderConfig({ speed: e.target.value as CreatureSpeed })}
+                  className="w-full bg-surface border border-border rounded px-2.5 py-1.5 text-text-primary focus:outline-none focus:border-primary"
+                >
+                  <option value="slow">Slow</option>
+                  <option value="normal">Normal</option>
+                  <option value="fast">Fast</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="spider-freq" className="text-text-secondary block mb-1">Frequency</label>
+                <select
+                  id="spider-freq"
+                  value={spiderConfig.frequency}
+                  onChange={e => setSpiderConfig({ frequency: e.target.value as CreatureFrequency })}
+                  className="w-full bg-surface border border-border rounded px-2.5 py-1.5 text-text-primary focus:outline-none focus:border-primary"
+                >
+                  <option value="rare">Rare</option>
+                  <option value="normal">Normal</option>
+                  <option value="frequent">Frequent</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="text-xs">
+              <label htmlFor="spider-placement" className="text-text-secondary block mb-1">Corner placement</label>
+              <select
+                id="spider-placement"
+                value={spiderConfig.placement}
+                onChange={e => setSpiderConfig({ placement: e.target.value as CreaturePlacement })}
+                className="w-full bg-surface border border-border rounded px-2.5 py-1.5 text-text-primary focus:outline-none focus:border-primary"
+              >
+                <option value="alternating">Alternating (Top-Left / Top-Right)</option>
+                <option value="left">Top-Left</option>
+                <option value="right">Top-Right</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              resetCreatureConfigs();
+              flash('Creature visibility defaults restored');
+            }}
+          >
+            Reset creature defaults
+          </Button>
         </div>
       </Section>
 

@@ -57,7 +57,7 @@ function causeOfDeath(name: string, pushedAt: string, openIssues: number, archiv
   if (name.match(/bot|scraper|crawler|hack|util/i) && days > 365) return 'Automation script left silent in memory';
   if (openIssues > 100) return 'Buried under unresolved issues';
   if (days > 1460) return `Silent for ${Math.round(days / 365)} years`;
-  if (days > 730)  return 'Maintainer moved on without a word';
+  if (days > 730) return 'Maintainer moved on without a word';
   const reasons = [
     'Dependencies outgrew the project',
     'The developer moved to a newer stack',
@@ -96,9 +96,9 @@ export function GraveyardCard({ repo, index = 0, onSave, isSaved }: GraveyardCar
   const cause = causeOfDeath(name, repo.pushed_at, repo.open_issues_count ?? 0, repo.archived);
 
   const shapeClass = {
-    round:  'stone-round',
+    round: 'stone-round',
     gothic: 'stone-gothic',
-    slab:   'stone-slab',
+    slab: 'stone-slab',
   }[shape];
 
   return (
@@ -231,11 +231,10 @@ export function GraveyardCard({ repo, index = 0, onSave, isSaved }: GraveyardCar
               triggerHaptic('card');
               onSave(repo);
             }}
-            className={`tactile-btn inline-flex items-center justify-center px-2.5 py-1.5 rounded-md border transition-colors min-h-[34px] min-w-[34px] ${
-              isSaved
-                ? 'border-warning/45 bg-warning/10 text-warning'
-                : 'border-border bg-surface text-text-muted hover:border-primary/40 hover:text-primary'
-            }`}
+            className={`tactile-btn inline-flex items-center justify-center px-2.5 py-1.5 rounded-md border transition-colors min-h-[34px] min-w-[34px] ${isSaved
+              ? 'border-warning/45 bg-warning/10 text-warning'
+              : 'border-border bg-surface text-text-muted hover:border-primary/40 hover:text-primary'
+              }`}
             aria-label={isSaved ? `Remove ${repo.full_name} from preserved souls` : `Preserve ${repo.full_name}`}
             title={isSaved ? 'Remove from preserved souls' : 'Preserve this soul'}
           >

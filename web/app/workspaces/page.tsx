@@ -37,20 +37,20 @@ interface WorkspaceEntry {
 
 function statusBadgeVariant(status: WorkspaceEntry['status']): 'success' | 'warning' | 'error' | 'muted' {
   switch (status) {
-    case 'ready':   return 'success';
+    case 'ready': return 'success';
     case 'cloning': return 'warning';
-    case 'error':   return 'error';
+    case 'error': return 'error';
     case 'missing': return 'muted';
   }
 }
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
-  const mins  = Math.floor(diff / 60_000);
+  const mins = Math.floor(diff / 60_000);
   const hours = Math.floor(diff / 3_600_000);
-  const days  = Math.floor(diff / 86_400_000);
-  if (mins < 1)   return 'just now';
-  if (mins < 60)  return `${mins}m ago`;
+  const days = Math.floor(diff / 86_400_000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
   if (hours < 24) return `${hours}h ago`;
   return `${days}d ago`;
 }
@@ -59,9 +59,9 @@ export default function WorkspacesPage() {
   const { token } = useToken();
 
   const [workspaces, setWorkspaces] = useState<WorkspaceEntry[]>([]);
-  const [loading, setLoading]       = useState(true);
-  const [error, setError]           = useState('');
-  const [openingId, setOpeningId]   = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const [openResult, setOpenResult] = useState<{ id: string; msg: string; ok: boolean } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 

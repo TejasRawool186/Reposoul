@@ -261,6 +261,35 @@ html.reduce-motion *::after {
   transition-duration:       0.001ms !important;
 }
 
+/* ── Haunted Creatures Keyframes (GPU transforms only) ────────────────────── */
+@keyframes witchFlightLTR {
+  0% {
+    transform: translate3d(-220px, 14px, 0) rotate(-2deg);
+  }
+  25% {
+    transform: translate3d(24vw, -8px, 0) rotate(1.5deg);
+  }
+  50% {
+    transform: translate3d(52vw, 6px, 0) rotate(-1deg);
+  }
+  75% {
+    transform: translate3d(80vw, -10px, 0) rotate(1.5deg);
+  }
+  100% {
+    transform: translate3d(calc(100vw + 220px), 10px, 0) rotate(-1.5deg);
+  }
+}
+
+@keyframes spiderSway {
+  0%, 100% { transform: translateY(0) rotate(-1.8deg); }
+  50%      { transform: translateY(2px) rotate(1.8deg); }
+}
+
+.animate-spider-sway {
+  animation: spiderSway 2.4s ease-in-out infinite;
+  transform-origin: top center;
+}
+
 /* ── Skip to main content (accessibility) ─────────────────────────────────── */
 .skip-to-main {
   position: absolute;

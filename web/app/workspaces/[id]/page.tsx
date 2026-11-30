@@ -21,20 +21,20 @@ import { triggerHaptic } from '@/lib/haptics';
 type TabId = 'overview' | 'files' | 'git' | 'validation' | 'tasks' | 'release';
 
 const TABS: { id: TabId; label: string }[] = [
-  { id: 'overview',   label: 'Overview'   },
-  { id: 'files',      label: 'Files & Diff' },
-  { id: 'git',        label: 'Git'        },
+  { id: 'overview', label: 'Overview' },
+  { id: 'files', label: 'Files & Diff' },
+  { id: 'git', label: 'Git' },
   { id: 'validation', label: 'Validation' },
-  { id: 'tasks',      label: 'Live Feed'  },
-  { id: 'release',    label: 'Release'    },
+  { id: 'tasks', label: 'Live Feed' },
+  { id: 'release', label: 'Release' },
 ];
 
 function connLabel(state: string): { cls: string; text: string } {
   switch (state) {
-    case 'connected':  return { cls: 'border-success/35 bg-success/10 text-success', text: 'SSE Connected' };
+    case 'connected': return { cls: 'border-success/35 bg-success/10 text-success', text: 'SSE Connected' };
     case 'connecting': return { cls: 'border-warning/35 bg-warning/10 text-warning', text: 'Connecting…' };
-    case 'error':      return { cls: 'border-error/35 bg-error/10 text-error',       text: 'Stream Offline' };
-    default:           return { cls: 'border-border bg-surface text-text-muted',     text: 'Disconnected' };
+    case 'error': return { cls: 'border-error/35 bg-error/10 text-error', text: 'Stream Offline' };
+    default: return { cls: 'border-border bg-surface text-text-muted', text: 'Disconnected' };
   }
 }
 
@@ -42,12 +42,12 @@ export default function WorkspaceDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { token } = useToken();
 
-  const [activeTab, setActiveTab]           = useState<TabId>('overview');
-  const [workspace, setWorkspace]           = useState<any>(null);
-  const [status, setStatus]                 = useState<any>(null);
-  const [loading, setLoading]               = useState(true);
-  const [error, setError]                   = useState('');
-  const [isWatching, setIsWatching]         = useState(false);
+  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [workspace, setWorkspace] = useState<any>(null);
+  const [status, setStatus] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [isWatching, setIsWatching] = useState(false);
   const [monitorLoading, setMonitorLoading] = useState(false);
 
   const {
@@ -62,8 +62,8 @@ export default function WorkspaceDetailPage() {
     setError('');
     try {
       const [wsRes, stRes, monRes] = await Promise.all([
-        fetch(`/api/workspaces/${id}`,         { headers: { 'x-github-token': token } }),
-        fetch(`/api/workspaces/${id}/status`,  { headers: { 'x-github-token': token } }),
+        fetch(`/api/workspaces/${id}`, { headers: { 'x-github-token': token } }),
+        fetch(`/api/workspaces/${id}/status`, { headers: { 'x-github-token': token } }),
         fetch(`/api/workspaces/${id}/monitor`, { headers: { 'x-github-token': token } }),
       ]);
 
@@ -193,11 +193,10 @@ export default function WorkspaceDetailPage() {
               triggerHaptic('tap');
               setActiveTab(tab.id);
             }}
-            className={`tactile-btn px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors -mb-px ${
-              activeTab === tab.id
-                ? 'border-primary text-primary'
-                : 'border-transparent text-text-secondary hover:text-text-primary'
-            }`}
+            className={`tactile-btn px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors -mb-px ${activeTab === tab.id
+              ? 'border-primary text-primary'
+              : 'border-transparent text-text-secondary hover:text-text-primary'
+              }`}
           >
             {tab.label}
             {tab.id === 'tasks' && events.length > 0 && (
