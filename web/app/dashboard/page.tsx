@@ -29,6 +29,14 @@ export default function CryptPage() {
   const { hasToken, tokenFromOAuth } = useToken();
 
   const [quickRepo, setQuickRepo] = useState('');
+
+  // Upsert profile row in Supabase on first dashboard visit after sign-in.
+  // Safe to call every time — the endpoint is idempotent.
+  useEffect(() => {
+    fetch('/api/profile', { method: 'POST' }).catch(() => {
+      // Profile upsert is best-effort — do not block the dashboard on failure.
+    });
+  }, []);
   const [quickError, setQuickError] = useState('');
   const [savedRepos, setSavedRepos] = useState<any[]>([]);
   const [recentWorkspaces, setRecentWorkspaces] = useState<any[]>([]);
