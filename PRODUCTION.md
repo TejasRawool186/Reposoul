@@ -16,7 +16,8 @@
 | CLI typecheck (`tsc --noEmit`) | ✅ Clean |
 | Web typecheck (`web/npx tsc --noEmit`) | ✅ Clean |
 | Unit tests | ✅ **496 / 496 passing** |
-| Head commit | `7d16ad1` |
+| Live MCP HTTP tests | ✅ **37 / 37 passing** |
+| Head commit | `6b5b9d4` |
 
 ---
 
@@ -288,7 +289,52 @@ Added Section 5 (Supabase: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANO
 
 ---
 
-## 6. Phase 2 — Remote MCP Server 🔲 NEXT
+## 6. Phase 2 — Remote MCP Server ✅ COMPLETE
+
+**Commits:** `6b5b9d4`  
+**Tests:** 496 / 496 unit + 37 / 37 live HTTP  
+**Build:** clean | **Typecheck:** clean
+
+### What was built
+
+**New files:**
+- `web/lib/mcp/server-http.ts` — Streamable HTTP transport, 8 tool registrations, audit writer, context resolver
+- `web/lib/mcp/cloud-handlers.ts` — 8 tool handlers using `getDistModule`, rate limiting, audit timing
+- `web/lib/mcp/rate-limiter.ts` — per-user sliding window limiter (in-memory, Redis upgrade path)
+- `web/app/api/mcp/route.ts` — Next.js route: pre-parses body, adds CORS, delegates to server-http.ts
+- `web/app/api/mcp/health/route.ts` — health check endpoint
+
+**Modified:** `web/proxy.ts` — `/api/mcp` added to public paths
+
+### Tools available at `POST /api/mcp`
+
+| Tool | Category | Rate limit |
+|---|---|---|
+| `search_repositories` | Discovery | 60/hour |
+| `search_repositories_semantic` | Discovery (AI) | 30/hour |
+| `analyze_repository` | Analysis | 20/hour |
+| `get_repository_health` | Analysis | 20/hour |
+| `generate_blueprint` | Blueprint | 10/hour |
+| `get_revival_recommendations` | Blueprint | 10/hour |
+| `analyze_forks` | Analysis | 20/hour |
+| `get_rate_limit` | Utility | unlimited |
+
+### How to connect Kiro locally
+
+```json
+{
+  "mcpServers": {
+    "reposoul-remote": {
+      "url": "http://localhost:3000/api/mcp",
+      "headers": { "Authorization": "Bearer ${env:GITHUB_TOKEN}" }
+    }
+  }
+}
+```
+
+### Key architecture decision
+
+The `@modelcontextprotocol/sdk` is ESM-only and caused Node.js OOM crashes when included in the CLI's CommonJS TypeScript compilation. The HTTP MCP server lives in `web/lib/mcp/` where Next.js handles ESM imports natively. The SDK is loaded via `createRequire` from absolute paths into `web/node_modules/`. The stdio server in `src/mcp/` is completely untouched.
 
 **Status:** Not started  
 **Prerequisite:** Phase 1 Supabase provisioned and cross-user isolation verified
