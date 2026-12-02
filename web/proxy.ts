@@ -20,6 +20,7 @@ const PUBLIC_PREFIXES = [
   '/setup/',
   '/sign-in/',
   '/sign-up/',
+  '/api/mcp',      // Remote MCP — auth handled internally (Phase 3 adds JWT validation)
   '/api/search',
   '/api/setup/',
   '/_next/',
