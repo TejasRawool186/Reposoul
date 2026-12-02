@@ -30,7 +30,7 @@ export async function POST(
       runBuild:            body.runBuild !== false,
       runTests:            body.runTests !== false,
       runLint:             body.runLint  !== false,
-      requireApproval:     false,
+      requireApproval:     true,  // SECURITY: never bypass approval — user must opt in to subprocess execution
       subprocessTimeoutMs: typeof body.subprocessTimeoutMs === 'number'
         ? Math.min(body.subprocessTimeoutMs, 300_000) : 60_000,
     });

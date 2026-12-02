@@ -7,7 +7,8 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   try {
     const token = req.headers.get('x-github-token') ?? '';
-    const groqApiKey = req.headers.get('x-groq-api-key') ?? process.env.GROQ_API_KEY ?? '';
+    // SECURITY: Groq key must come from server env only — never from client headers
+    const groqApiKey = process.env.GROQ_API_KEY ?? '';
 
     const body = await req.json();
     const { query, maxResults = 12, analyzeAll = false } = body;
