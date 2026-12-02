@@ -1,0 +1,897 @@
+# REPOSOUL — Production Implementation Record
+
+**Product:** REPOSOUL — Open Source Resurrection Workbench  
+**Repository:** https://github.com/TejasRawool186/Reposoul  
+**Document type:** Living implementation record — updated after every phase  
+**Last updated:** 2026-12-02  
+**Current phase:** Phase 1 complete → Phase 2 starting
+
+---
+
+## Current Build Health
+
+| Check | Status |
+|---|---|
+| CLI build (`tsc`) | ✅ Clean |
+| CLI typecheck (`tsc --noEmit`) | ✅ Clean |
+| Web typecheck (`web/npx tsc --noEmit`) | ✅ Clean |
+| Unit tests | ✅ **496 / 496 passing** |
+| Head commit | `7d16ad1` |
+
+---
+
+## Table of Contents
+
+1. [What REPOSOUL is](#1-what-reposoul-is)
+2. [Technology stack](#2-technology-stack)
+3. [Repository structure](#3-repository-structure)
+4. [Phase 0 — Architecture Audit](#4-phase-0--architecture-audit-complete)
+5. [Phase 1 — Identity and Database](#5-phase-1--identity-and-database-complete)
+6. [Phase 2 — Remote MCP Server](#6-phase-2--remote-mcp-server-next)
+7. [Phase 3 — OAuth Authorization](#7-phase-3--oauth-authorization)
+8. [Phase 4 — One-Click Kiro Installation](#8-phase-4--one-click-kiro-installation)
+9. [Phase 5 — Integration Management](#9-phase-5--integration-management)
+10. [Phase 6 — Optional Local Agent](#10-phase-6--optional-local-agent)
+11. [Phase 7 — Production Hardening](#11-phase-7--production-hardening)
+12. [Architecture decisions log](#12-architecture-decisions-log)
+13. [Known issues and limitations](#13-known-issues-and-limitations)
+14. [Environment variables reference](#14-environment-variables-reference)
+15. [How to run locally](#15-how-to-run-locally)
+
+---
+
+## 1. What REPOSOUL is
+
+REPOSOUL is an Open Source Resurrection Workbench. It helps developers:
+
+1. **Discover** abandoned GitHub repositories using natural-language AI search
+2. **Investigate** their technical condition — dependency health, fork activity, security, community
+3. **Plan** a revival — structured blueprints with risk registers and prioritised action items
+4. **Initialize** — clone into a local workspace, open in Kiro IDE
+5. **Resurrect** — Kiro implements the plan, MCP tools report progress back to the dashboard
+6. **Validate** — build, test, lint checks confirm revival readiness
+7. **Release** — contribution report and PR draft for returning the project to the world
+
+**Core principle:** Cloud capabilities work without installing anything locally. Local capabilities (cloning, launching Kiro, file monitoring) are handled by a separate Local Agent.
+
+---
+
+## 2. Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Language | TypeScript (strict mode), CommonJS output |
+| CLI | Commander.js → `dist/` |
+| Web dashboard | Next.js 16 (App Router, Turbopack), React, Tailwind CSS |
+| Authentication | Clerk (`@clerk/nextjs` v7, GitHub OAuth) |
+| Database | Supabase PostgreSQL (migrations in `supabase/migrations/`) |
+| Supabase client | `@supabase/supabase-js` v2 |
+| AI — query understanding | Groq API (`openai/gpt-oss-20b`), deterministic regex fallback |
+| AI — embeddings | 256-dim deterministic BOW (Groq removed embedding endpoint Nov 2026) |
+| GitHub API | axios-based `GitHubService` |
+| MCP (current) | Manual JSON-RPC 2.0 over stdio |
+| MCP (target) | Official `@modelcontextprotocol/sdk`, Streamable HTTP transport |
+| Local Git | `simple-git` |
+| File watching | `chokidar` |
+| Testing | Vitest 3.x, 496 unit tests |
+| Deployment target | Vercel (dashboard + cloud APIs), persistent runtime (remote MCP) |
+
+---
+
+## 3. Repository Structure
+
+```
+d:\kraven\
+├── src/                        TypeScript source (compiled to dist/)
+│   ├── cli.ts                  Commander CLI — 13 commands
+│   ├── reposoul.ts             ReposoulHunter orchestrator
+│   ├── index.ts                Library exports
+│   ├── types/index.ts          All shared TypeScript interfaces
+│   ├── services/               24 service modules (see §4 for classification)
+│   └── mcp/
+│       ├── server.ts           MCP stdio server (current, local only)
+│       ├── handlers.ts         12 tool handlers
+│       └── tools.ts            Tool definitions + schemas
+│
+├── web/                        Next.js dashboard (separate package.json)
+│   ├── app/
+│   │   ├── page.tsx            / — Horror landing page
+│   │   ├── dashboard/          /dashboard — The Crypt (overview)
+│   │   ├── discover/           /discover — Graveyard search
+│   │   ├── saved/              /saved — Preserved Souls
+│   │   ├── workspaces/         /workspaces — Resurrection Chambers
+│   │   ├── investigate/        /investigate/[owner]/[repo] — Autopsy
+│   │   ├── blueprint/          /blueprint/[owner]/[repo] — Revival Plan
+│   │   ├── setup/              /setup — Onboarding wizard
+│   │   ├── settings/           /settings — Control Room
+│   │   ├── sign-in/            /sign-in — Clerk auth
+│   │   ├── sign-up/            /sign-up — Clerk auth
+│   │   ├── landing/            /landing — Legacy landing route
+│   │   └── api/                19 API routes
+│   ├── components/             Shared UI components
+│   ├── lib/
+│   │   ├── supabase.ts         Supabase admin client (Phase 1)
+│   │   ├── db/                 Storage adapters (Phase 1)
+│   │   │   ├── saved-repos-db.ts
+│   │   │   ├── search-history-db.ts
+│   │   │   └── workspaces-db.ts
+│   │   ├── token-context.tsx   GitHub token (Clerk OAuth or manual)
+│   │   ├── reposoul-server.ts  Server-side dist/ loader
+│   │   └── runtime.ts          Vercel/local environment detection
+│   └── proxy.ts                Clerk middleware (protects dashboard routes)
+│
+├── supabase/
+│   └── migrations/
+│       ├── 001_initial_schema.sql   6 tables + RLS (Phase 1)
+│       └── 002_rls_helper.sql       set_current_user() + views (Phase 1)
+│
+├── data/
+│   ├── ml-models.json          Trained ML scoring models
+│   └── training-data.json      ML training dataset (2.5 MB)
+│
+├── docs/
+│   ├── architecture/
+│   │   ├── CLOUD_LOCAL_BOUNDARY.md  (Phase 0)
+│   │   ├── MCP_CAPABILITY_MATRIX.md (Phase 0)
+│   │   ├── DATA_FLOW.md             (Phase 0)
+│   │   └── SECURITY_THREAT_MODEL.md (Phase 0)
+│   └── implementation/
+│       ├── PHASE_0_AUDIT_REPORT.md
+│       └── PHASE_1_IMPLEMENTATION_REPORT.md
+│
+├── tests/unit/                 496 Vitest unit tests
+├── .env                        Local secrets (git-ignored)
+├── .env.example                Template with all required vars
+└── PRODUCTION.md               This file
+```
+
+---
+
+## 4. Phase 0 — Architecture Audit ✅ COMPLETE
+
+**Commits:** `46d94c0`, `1fff2d8`  
+**Duration:** 1 session  
+**Tests:** 496 / 496 (no code changes in audit itself)
+
+### What was done
+
+Inspected every source file in the repository and produced five architecture documents:
+
+| Document | Key finding |
+|---|---|
+| `CLOUD_LOCAL_BOUNDARY.md` | Classified all 28 services: 18 CLOUD_SAFE, 4 HYBRID, 6 LOCAL_ONLY |
+| `MCP_CAPABILITY_MATRIX.md` | 12 existing tools classified; 7 new tools specified; OAuth scope map |
+| `DATA_FLOW.md` | 10 data flows traced current → target state |
+| `SECURITY_THREAT_MODEL.md` | 15 threats found, STRIDE-classified, priority matrix |
+| `PHASE_0_AUDIT_REPORT.md` | Master audit with acceptance criteria status |
+
+### Critical bugs found and fixed
+
+**T07 — `requireApproval: false`** in `/api/workspaces/[id]/validate route.ts`  
+Clicking "Validate" in the web UI executed `npm run build`, `npm test`, `eslint` against a cloned repository **without any user approval**. A malicious repo's `package.json` scripts would run on the developer's machine.  
+**Fix:** `requireApproval: true` (one line change, commit `1fff2d8`)
+
+**T02 — Groq API key in client request header**  
+The browser sent the Groq key as `x-groq-api-key` header visible in DevTools.  
+**Fix:** Removed header pattern. `GROQ_API_KEY` read from `process.env` server-side only. (commit `1fff2d8`)
+
+### Service classification summary
+
+| Classification | Count | Services |
+|---|---|---|
+| **CLOUD_SAFE** | 18 | github, analyzer, dependency-analyzer, 4× language-analyzers, fork-analyzer, blueprint-generator, blueprint-formatter, repository-ranker, embedding-service, query-understanding, semantic-discovery, ml-trainer, ml-predictor, organization-scanner |
+| **HYBRID** | 4 | saved-repo-service, search-history-service, workspace-registry, workspace-events |
+| **LOCAL_ONLY** | 6 | workspace-manager, workspace-monitor, kiro-launcher, validation-service, contribution-report, tool-integration-service |
+
+### Key architectural fact established
+
+The existing MCP server uses **stdio transport** (readline on stdin/stdout). No HTTP server exists. The server cannot be reached remotely in its current form. Phase 2 must build a new HTTP entry point from scratch.
+
+---
+
+## 5. Phase 1 — Identity and Database ✅ COMPLETE
+
+**Commits:** `7d16ad1`  
+**Duration:** 1 session  
+**Tests before:** 496 / 496  
+**Tests after:** 496 / 496  
+
+### What was done
+
+#### Database schema (`supabase/migrations/`)
+
+Two SQL migration files ready to apply to any Supabase project:
+
+**`001_initial_schema.sql`** — 6 tables with Row Level Security:
+
+| Table | Purpose | Key constraint |
+|---|---|---|
+| `profiles` | One row per REPOSOUL user | UNIQUE(clerk_user_id) |
+| `repositories` | Saved repositories per user | UNIQUE(user_id, full_name); format CHECK |
+| `search_history` | Last 50 searches per user | type IN ('structured','ai','url') |
+| `workspaces` | Workspace metadata per user | status CHECK constraint |
+| `mcp_connections` | Kiro OAuth grants (Phase 3) | — |
+| `mcp_audit_logs` | Append-only tool audit log | No UPDATE/DELETE policy |
+
+**`002_rls_helper.sql`** — `set_current_user()` function and `active_mcp_connections` view.
+
+#### Supabase client (`web/lib/supabase.ts`)
+
+- `getSupabaseAdmin()` — service-role client, server-side only, throws clearly if env vars missing
+- `isSupabaseConfigured()` — returns true only when both Supabase env vars are set
+- `getProfileId(clerkUserId)` — resolves Clerk user ID → Supabase profile UUID
+- `upsertProfile(params)` — idempotent profile creation/update
+
+#### Dual-mode storage adapters (`web/lib/db/`)
+
+Three adapters, each with identical public API regardless of storage backend:
+
+```
+isSupabaseConfigured() = true  → Supabase Postgres, all queries scoped by profileId
+isSupabaseConfigured() = false → Local ~/.reposoul/*.json files (unchanged behaviour)
+```
+
+| Adapter | Supabase table | Local service |
+|---|---|---|
+| `saved-repos-db.ts` | `repositories` | `SavedRepoService` |
+| `search-history-db.ts` | `search_history` | `SearchHistoryService` |
+| `workspaces-db.ts` | `workspaces` | `WorkspaceRegistry` |
+
+All Supabase queries include `.eq('user_id', profileId)`. The `profileId` is resolved server-side from the Clerk JWT — never accepted as a client parameter.
+
+#### Updated API routes
+
+Five routes updated to enforce user identity:
+
+| Route | Before | After |
+|---|---|---|
+| `GET/POST/DELETE /api/saved-repos` | No identity, direct JSON service | `auth()` + ownership via adapter |
+| `GET/POST/DELETE /api/search-history` | No identity, direct JSON service | `auth()` + ownership via adapter |
+| `GET/POST /api/workspaces` | No identity, direct JSON service | `auth()` + ownership via adapter |
+| `GET/PATCH/DELETE /api/workspaces/[id]` | No identity, direct JSON service | `auth()` + ownership via adapter |
+| `GET/POST /api/profile` | **Did not exist** | Created — upserts profile on sign-in |
+
+#### Dashboard profile upsert
+
+`web/app/dashboard/page.tsx` now calls `POST /api/profile` once on mount (idempotent). This creates the Supabase `profiles` row on first sign-in without requiring a separate onboarding step.
+
+#### `.env.example` updated
+
+Added Section 5 (Supabase: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) and Section 6 (Production deployment variables).
+
+### Security improvements in Phase 1
+
+| Threat | Fix |
+|---|---|
+| T03: No server-side user identity | `auth()` on all 5 data routes |
+| T04: Cross-user workspace access | `.eq('user_id', profileId)` on every Supabase query |
+| T12: Service role key exposure | Documented as server-only; never in NEXT_PUBLIC_ |
+
+### What still needs to happen before Phase 1 is fully verified
+
+1. **Provision a Supabase project** at [supabase.com](https://supabase.com)
+2. **Apply migrations:**
+   ```
+   psql $DATABASE_URL -f supabase/migrations/001_initial_schema.sql
+   psql $DATABASE_URL -f supabase/migrations/002_rls_helper.sql
+   ```
+3. **Add to `web/.env.local`:**
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
+   SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
+   ```
+4. **Run the cross-user isolation test:**
+   - Sign in as User A → save repo R1
+   - Sign in as User B → verify R1 does not appear
+   - User B calls `DELETE /api/saved-repos?id=<R1_id>` → verify 404
+
+---
+
+## 6. Phase 2 — Remote MCP Server 🔲 NEXT
+
+**Status:** Not started  
+**Prerequisite:** Phase 1 Supabase provisioned and cross-user isolation verified
+
+### Objective
+
+Build a new MCP server entry point that communicates over **Streamable HTTP** instead of stdio. This is the transport Kiro uses when connecting to a remote server via URL.
+
+The existing `src/mcp/server.ts` stdio server is **not modified**. The new HTTP server is a separate file.
+
+### What to build
+
+#### New files
+
+| File | Purpose |
+|---|---|
+| `src/mcp/server-http.ts` | Streamable HTTP entry point using `@modelcontextprotocol/sdk` |
+| `src/mcp/session-manager.ts` | Per-session state (user identity, rate limit counters) |
+| `web/app/api/mcp/route.ts` | Next.js route that delegates to the MCP HTTP handler (or separate server) |
+
+#### Install
+
+```bash
+npm install @modelcontextprotocol/sdk
+```
+
+#### Architecture of the HTTP server
+
+```
+POST https://api.reposoul.com/mcp
+  │
+  ├─ Parse Authorization: Bearer <token>
+  ├─ Validate token (Phase 3 adds full OAuth; Phase 2 uses Clerk session token)
+  ├─ Resolve user identity from token claims
+  ├─ Route to McpHandlers (CLOUD_SAFE tools only)
+  └─ Return JSON-RPC response (or SSE stream for initialize)
+```
+
+#### Tools to expose in Phase 2 (cloud-safe only)
+
+| Tool | Existing handler | Phase 2 action |
+|---|---|---|
+| `search_repositories` | `McpHandlers.searchRepositories` | Port as-is |
+| `analyze_repository` | `McpHandlers.analyzeRepository` | Port as-is |
+| `generate_blueprint` | `McpHandlers.generateBlueprint` | Port, add timeout guard |
+| `analyze_forks` | `McpHandlers.analyzeForks` | Port as-is |
+| `get_rate_limit` | `McpHandlers.getRateLimit` | Port as-is |
+| `search_repositories_semantic` | New — wraps SemanticDiscoveryService | New handler |
+| `get_repository_health` | New — extends analyze_repository | New handler |
+
+**Do not port** `list_workspaces` or `get_workspace_status` — these require local filesystem access. Cloud versions will query Supabase `workspaces` table (Phase 5).
+
+**Do not port** `report_task_*` — these require the pub/sub event layer (Phase 5).
+
+#### Vercel constraint
+
+`generate_blueprint` and `analyze_repository` can take 15–30 seconds. Vercel serverless functions have a 10-second timeout on the Hobby plan (60s on Pro). Options:
+
+- **Option A:** Deploy the MCP HTTP server to a separate persistent runtime (Railway, Render, Fly.io) that has no timeout. Recommended.
+- **Option B:** Use Vercel Pro + background functions for long-running tools.
+- **Option C:** Return a task ID immediately and implement polling. More complex.
+
+Document the chosen option in the Phase 2 report.
+
+#### Phase 2 task list
+
+1. `npm install @modelcontextprotocol/sdk` in root
+2. Write `src/mcp/server-http.ts` — Streamable HTTP transport, initialize handshake
+3. Write `src/mcp/session-manager.ts` — per-session identity and GitHub token resolution
+4. Port 5 existing cloud-safe tool handlers to the new session-aware pattern
+5. Add `search_repositories_semantic` handler wrapping `SemanticDiscoveryService`
+6. Add request-level rate limiting (20 analysis calls/hour/user)
+7. Add structured audit log entry per tool call to `mcp_audit_logs`
+8. Add health endpoint: `GET /mcp/health` → `{ status: "ok", tools: 7 }`
+9. Test `initialize` + `tools/list` from curl
+10. Test `search_repositories` tool call from curl
+11. Deploy to chosen persistent runtime
+12. Test from actual Kiro IDE (configure `mcp.json` with `url:` transport)
+13. Write `PHASE_2_IMPLEMENTATION_REPORT.md`
+
+#### Exit criteria
+
+- Kiro can connect to `https://your-mcp-url/mcp` via URL (not `command:`)
+- `tools/list` returns at least 5 tools
+- `search_repositories` executes and returns real GitHub data
+- The stdio server still works unchanged for local dev
+
+---
+
+## 7. Phase 3 — OAuth Authorization 🔲 PLANNED
+
+**Status:** Not started  
+**Prerequisite:** Phase 2 remote MCP working (even without auth)
+
+### Objective
+
+Protect the remote MCP endpoint with OAuth 2.1. When Kiro connects to the remote MCP URL, it initiates an OAuth authorization-code flow with PKCE, the user approves in a browser, and Kiro receives an access token that it sends on every subsequent MCP request.
+
+### Key decisions to make before starting
+
+1. **Authorization server choice:** Use Clerk as the OAuth server (it supports OAuth 2.0 machine-to-machine), or deploy a dedicated OAuth server (Auth0, Supabase Auth, custom). Verify Kiro's exact token validation requirements before choosing.
+
+2. **Client registration:** Kiro currently uses DCR (Dynamic Client Registration) to automatically register as a client. Test this against the actual Kiro version — if DCR is not supported, use a pre-registered public client.
+
+3. **Token validation:** The MCP server must validate the Bearer token on every request: signature (JWKS), issuer, audience, expiry, scope. Use `jose` library.
+
+### What to build
+
+| Component | Purpose |
+|---|---|
+| OAuth authorization endpoint | Issues authorization codes to Kiro |
+| Token endpoint | Exchanges codes for access tokens |
+| JWKS endpoint | Publishes public keys for token validation |
+| Protected Resource Metadata | `/.well-known/oauth-protected-resource` |
+| Token validation middleware | Added to `server-http.ts` |
+| Scope enforcement | Each tool checks its required scope |
+| Revocation endpoint | Users can revoke Kiro's access |
+| `mcp_connections` table | Records Kiro authorization grants (already created in Phase 1) |
+
+### OAuth scopes
+
+| Scope | Tools |
+|---|---|
+| `repos:read` | `search_repositories`, `get_rate_limit`, `get_repository_health` |
+| `analysis:run` | `analyze_repository`, `analyze_forks`, `get_revival_recommendations` |
+| `blueprints:generate` | `generate_blueprint` |
+| `repos:write` | `save_repository` |
+| `workspaces:read` | `list_workspaces`, `get_workspace_status` |
+| `tasks:execute` | `report_task_*` |
+| `validation:run` | `report_validation_result`, `validate_workspace` |
+
+### Phase 3 task list
+
+1. Research Kiro's exact OAuth client registration flow (DCR vs pre-registered)
+2. Choose authorization server (Clerk OAuth / Auth0 / custom)
+3. Implement Protected Resource Metadata endpoint
+4. Implement authorization + token + JWKS endpoints (or configure managed provider)
+5. Add PKCE enforcement
+6. Add token validation middleware to `server-http.ts`
+7. Add scope enforcement to every tool handler
+8. Add user identity binding (token sub → profiles.clerk_user_id → profiles.id)
+9. Record authorization in `mcp_connections` table
+10. Test: Kiro completes full OAuth flow end-to-end
+11. Test: expired token is rejected
+12. Test: revoked token is rejected
+13. Test: wrong scope is rejected
+14. Write `PHASE_3_IMPLEMENTATION_REPORT.md`
+
+#### Exit criteria
+
+- Kiro completes OAuth without user manually editing JSON
+- Invalid/expired/revoked tokens return 401
+- Each tool enforces its required scope
+- Authorization is recorded in `mcp_connections`
+
+---
+
+## 8. Phase 4 — One-Click Kiro Installation 🔲 PLANNED
+
+**Status:** Not started  
+**Prerequisite:** Phase 3 OAuth working
+
+### Objective
+
+Add an **"Add RepoSoul to Kiro"** button to the dashboard that generates the official Kiro installation URL and opens the Kiro installation flow — no manual JSON editing required.
+
+### Official Kiro install link format
+
+```
+https://kiro.dev/launch/mcp/add
+  ?name=REPOSOUL
+  &config=<URL_ENCODED_JSON>
+```
+
+Where the config JSON is:
+
+```json
+{
+  "url": "https://api.reposoul.com/mcp",
+  "disabled": false,
+  "autoApprove": []
+}
+```
+
+**Security rule:** Never embed user tokens, refresh tokens, or any credential in the install link. The URL is public and may be logged.
+
+### What to build
+
+| Component | Purpose |
+|---|---|
+| `web/app/settings/integrations/kiro/page.tsx` | Kiro integration page |
+| `web/lib/kiro-install.ts` | Install link generator |
+| `web/app/api/mcp-connection/route.ts` | Records install attempts, polls for connection |
+| `Add to Kiro` button | Opens official Kiro URL |
+| Connection state display | Not connected / Connecting / Connected / Error |
+
+### Connection states to implement
+
+| State | What shows |
+|---|---|
+| `not_connected` | "Add RepoSoul to Kiro" button |
+| `link_opened` | "Waiting for Kiro to confirm…" |
+| `oauth_pending` | "Authorize RepoSoul in the browser window" |
+| `connected` | Green badge, tools list, last verified time |
+| `expired` | "Session expired — Reconnect" button |
+| `revoked` | "Disconnected" — Add button returns |
+| `error` | Actionable error message + troubleshooting link |
+
+### Phase 4 task list
+
+1. Create `web/app/settings/integrations/kiro/page.tsx`
+2. Build `kiro-install.ts` link generator — verify format against current Kiro docs
+3. Build `POST /api/mcp-connection` to record install click + connection state
+4. Add connection state polling (check `mcp_connections` table)
+5. Build `Disconnect` and `Revoke access` actions
+6. Display granted scopes and available tools in connected state
+7. Test: new user installs without editing any config file
+8. Test: no credentials appear in the install URL
+9. Test: Kiro discovers all Phase 2 tools after install
+10. Write `PHASE_4_IMPLEMENTATION_REPORT.md`
+
+#### Exit criteria
+
+- A developer with no REPOSOUL account can go from zero to Kiro tools in under 5 clicks
+- No credential appears in the install URL
+- Connection state reflects actual MCP connection (not just link click)
+
+---
+
+## 9. Phase 5 — Integration Management 🔲 PLANNED
+
+**Status:** Not started  
+**Prerequisite:** Phase 4
+
+### Objective
+
+Build the management layer: users can see their active Kiro connection, manage permissions, view activity history, disconnect, and troubleshoot problems.
+
+Also: port the 4 task-reporting tools (`report_task_*`) to the cloud by replacing the in-process `globalEventService` event bus with Supabase Realtime.
+
+### What to build
+
+#### Integration management UI
+
+- `/settings/integrations` — list all integrations (Kiro, future: GitHub App, etc.)
+- `/settings/integrations/kiro` — Kiro-specific: connection state, scopes, tools, activity
+- `/settings/devices` — paired Local Agents (Phase 6 preparation)
+- `/settings/security` — active sessions, revocation, audit log
+
+#### Cloud event bus (replaces `workspace-events.ts`)
+
+```
+Current:  globalEventService (in-process EventEmitter) → SSE ReadableStream
+Target:   Supabase Realtime channel per workspace → browser subscribes
+```
+
+New table: `tasks` (id, user_id, workspace_id, type, status, detail, created_at, updated_at)
+
+New MCP tool handlers for `report_task_*` write to `tasks` table instead of in-process bus. Dashboard subscribes to Supabase Realtime channel.
+
+#### Cloud versions of workspace tools
+
+| Tool | Cloud implementation |
+|---|---|
+| `list_workspaces` | Query `workspaces` table with user ownership |
+| `get_workspace_status` | Return `workspaces` metadata (no git status — that's Local Agent) |
+
+#### Phase 5 task list
+
+1. Add `/settings/integrations` and sub-pages
+2. Build `GET /api/mcp-connections` → list active connections with scopes and last-used
+3. Build `DELETE /api/mcp-connections/[id]` → revoke
+4. Add migration `003_tasks.sql` — `tasks` table with Realtime enabled
+5. Update `report_task_started/progress/completed/failed` handlers to write to `tasks`
+6. Update workspace detail page to subscribe to Supabase Realtime instead of SSE
+7. Add cloud `list_workspaces` and `get_workspace_status` using `workspaces-db.ts`
+8. Build audit history page from `mcp_audit_logs`
+9. Write `PHASE_5_IMPLEMENTATION_REPORT.md`
+
+#### Exit criteria
+
+- User can see which tools Kiro has access to
+- User can revoke access and verify Kiro's next call is rejected
+- Task events (started/progress/completed/failed) appear in dashboard in real time
+- Activity history shows all tool calls with timestamps
+
+---
+
+## 10. Phase 6 — Optional Local Agent 🔲 PLANNED
+
+**Status:** Not started  
+**Prerequisite:** Phase 5 (cloud event bus must be ready for agent → cloud events)
+
+### Objective
+
+Build a standalone Node.js application that runs on the user's machine and handles all LOCAL_ONLY operations: Git cloning, file monitoring, Kiro launching, and local validation. The cloud MCP server must continue working without it.
+
+### What the Local Agent does
+
+| Capability | Service used |
+|---|---|
+| Detect Git | Subprocess check |
+| Detect Kiro | `KiroLauncherService` |
+| Clone repository | `WorkspaceManager` |
+| Watch file changes | `WorkspaceMonitorService` (chokidar) |
+| Read git status/diff | `WorkspaceMonitorService` (simple-git) |
+| Run validation | `ValidationService` (execFile, with approval) |
+| Generate contribution report | `ContributionReportService` |
+| Run external tools | `ToolIntegrationService` |
+| Report events to cloud | `POST https://api.reposoul.com/api/agent/events` |
+
+### Device pairing flow
+
+```
+1. User clicks "Enable Local Development" in dashboard
+2. Dashboard explains what the Local Agent can do
+3. User downloads installer for their platform
+4. Agent starts, generates a 6-character pairing code (60-second expiry)
+5. User enters code in dashboard
+6. Dashboard verifies code, creates `local_agents` DB record
+7. Agent receives a device-scoped credential (long-lived, rotatable)
+8. Dashboard shows device as paired
+9. Agent can now POST events to cloud with its device credential
+```
+
+### New files
+
+| File | Purpose |
+|---|---|
+| `src/agent/main.ts` | Local Agent entry point |
+| `src/agent/pairing.ts` | Device pairing flow |
+| `src/agent/device-auth.ts` | Device credential storage and refresh |
+| `src/agent/workspace-bridge.ts` | Bridges local events → cloud API |
+| `src/agent/mcp-local.ts` | Optional: local MCP server for LOCAL_ONLY tools |
+| `supabase/migrations/004_local_agents.sql` | `local_agents` + `local_agent_sessions` tables |
+
+### Security requirements
+
+- Workspace directory **allowlist** — agent only operates in approved directories
+- All paths validated with `path.resolve()` and checked against allowlist before any file operation
+- Symlinks resolved before path comparison
+- Git hooks disabled during clone (`--no-hooks` or `core.hooksPath=/dev/null`)
+- `ValidationService` subprocess execution requires explicit per-operation approval
+- Device credential stored in OS keychain (not plain JSON)
+- Pairing codes expire after 60 seconds
+- Agent can be revoked from dashboard — further events are rejected
+
+### Phase 6 task list
+
+1. Design agent-to-cloud authenticated API (`/api/agent/events`, `/api/agent/workspace`)
+2. Add migration `004_local_agents.sql`
+3. Build pairing flow (code generation, verification, device credential issuance)
+4. Build `WorkspaceBridge` — sends `WorkspaceEvent` from chokidar → cloud
+5. Build agent entry point with graceful shutdown
+6. Test: clone a repository from the dashboard → verify files appear in workspace
+7. Test: modify a file → verify event appears in dashboard within 1 second
+8. Test: revoke device → verify next agent request is rejected (401)
+9. Test: cloud MCP works with agent disconnected
+10. Write `PHASE_6_IMPLEMENTATION_REPORT.md`
+
+#### Exit criteria
+
+- Cloud MCP works with no agent installed (verified by test)
+- Agent can clone and open a repository in Kiro
+- File changes appear in dashboard in real time via Supabase Realtime
+- Revoking the agent stops it from reporting events
+- Workspace path allowlist prevents path traversal
+
+---
+
+## 11. Phase 7 — Production Hardening 🔲 PLANNED
+
+**Status:** Not started  
+**Prerequisite:** All previous phases
+
+### Objective
+
+Prepare for public launch. Security audit, load testing, monitoring, automated deployment, and documentation.
+
+### What to do
+
+#### Security audit
+
+- Full review of all OAuth flows against OWASP checklist
+- Penetration test of the MCP endpoint (token replay, injection, SSRF)
+- Confirm T07–T15 from the threat model are all mitigated
+- Review `mcp_audit_logs` for completeness — every tool call must be logged
+
+#### Automated testing
+
+- Integration tests: sign-in → save repo → verify in DB → cross-user isolation
+- MCP protocol tests: initialize → tools/list → tool call → error handling
+- OAuth tests: valid token / expired / revoked / wrong scope
+- Local Agent tests: pairing → clone → event delivery → revocation
+
+#### Infrastructure
+
+- Configure Vercel production environment variables
+- Set up managed Redis for rate limiting
+- Configure Supabase production project (separate from dev)
+- Set up error monitoring (Sentry or equivalent)
+- Configure structured logging
+- Database backup schedule and restoration test
+- SSL certificates for all domains
+
+#### Documentation
+
+- Update README with production setup instructions
+- Write user-facing docs: how to connect Kiro, what permissions mean
+- Write operator docs: environment variables, deployment, monitoring
+
+#### Phase 7 task list
+
+1. Full security review against SECURITY_THREAT_MODEL.md
+2. Load test: 100 concurrent MCP connections
+3. Load test: 1000 `analyze_repository` calls/hour
+4. OAuth interoperability test against Kiro stable + beta
+5. Database backup + restoration test
+6. Vercel production deployment with real domain
+7. Set up Sentry DSN, structured logging
+8. Write incident response procedure
+9. Write rollback procedure
+10. Final E2E test: zero-to-Kiro in under 5 clicks
+11. Write `PHASE_7_IMPLEMENTATION_REPORT.md`
+
+#### Exit criteria (Definition of Done from masterplan §17)
+
+All items from the masterplan Definition of Done must be verified:
+
+- User can sign in with GitHub ✅ (Clerk)
+- User can click Add RepoSoul to Kiro (Phase 4)
+- OAuth authorization works (Phase 3)
+- Kiro can discover RepoSoul tools (Phase 2)
+- Token signatures/issuer/audience/expiry validated (Phase 3)
+- Revoked tokens rejected (Phase 3)
+- Scopes enforced (Phase 3)
+- User ownership enforced ✅ (Phase 1)
+- Sensitive actions require approval ✅ (T07 fix)
+- Cross-user access tests pass (Phase 1 integration test)
+- Production build passes ✅
+- Database migrations reproducible ✅
+- Logs and monitoring configured (Phase 7)
+
+---
+
+## 12. Architecture Decisions Log
+
+| ID | Decision | Phase | Reason |
+|---|---|---|---|
+| AD-01 | MCP stdio server unchanged for local dev | Phase 2 | Existing Kiro integration must keep working |
+| AD-02 | Dual-mode storage (Supabase + local JSON) | Phase 1 | Local developers should not need Supabase to run |
+| AD-03 | profileId resolved from Clerk JWT, never from client | Phase 1 | Security: T03/T04 |
+| AD-04 | No direct `x-groq-api-key` header | Phase 0 | Security: T02 |
+| AD-05 | `requireApproval: true` by default for subprocess | Phase 0 | Security: T07 |
+| AD-06 | Cloud-safe tools only in remote MCP Phase 2 | Phase 2 | LOCAL_ONLY tools cannot run on cloud server |
+| AD-07 | `workspace-events.ts` NOT ported to cloud | Phase 2 | In-process EventEmitter incompatible with multi-instance cloud |
+| AD-08 | Supabase Realtime replaces SSE for cloud events | Phase 5 | Persistent pub/sub required for multi-instance |
+| AD-09 | Local Agent is opt-in, never required | Architecture | Cloud must remain useful without it |
+| AD-10 | MCP `generate_blueprint` needs timeout guard | Phase 2 | Vercel serverless 10s limit |
+| AD-11 | `mcp_audit_logs` append-only via service role | Phase 1 | Audit integrity — users cannot delete their own log |
+| AD-12 | Groq key server-side env var only | Phase 0 | Never in browser, never in headers |
+
+---
+
+## 13. Known Issues and Limitations
+
+| ID | Issue | Severity | Phase to fix |
+|---|---|---|---|
+| KI-01 | Phase 1 Supabase not provisioned yet — data routes fall back to local JSON | Medium | Before Phase 2 |
+| KI-02 | No cross-user integration test automated | Medium | Phase 7 |
+| KI-03 | `workspace-events.ts` globalEventService is in-process — not cloud-safe | High | Phase 5 |
+| KI-04 | ML models at fixed path `data/ml-models.json` — not cloud-deployable | Low | Phase 2 (make path configurable) |
+| KI-05 | No integration or E2E tests — only unit tests | Medium | Phase 7 |
+| KI-06 | Clerk development keys — production keys need claimed app + domain | High | Phase 7 |
+| KI-07 | `generate_blueprint` can exceed Vercel 10s timeout | High | Phase 2 |
+| KI-08 | `list_workspaces` and `get_workspace_status` MCP tools are LOCAL_ONLY | Medium | Phase 5 (cloud DB version) |
+| KI-09 | No rate limiting on GitHub API calls per user | High | Phase 2 |
+| KI-10 | Profile not found error not shown to user in dashboard | Low | Phase 5 |
+
+---
+
+## 14. Environment Variables Reference
+
+### CLI and MCP server (`.env` in repo root)
+
+| Variable | Required | Description |
+|---|---|---|
+| `GITHUB_TOKEN` | Recommended | GitHub PAT (`public_repo` scope) or OAuth token |
+| `GITHUB_OAUTH_TOKEN` | Optional | Alternative OAuth token |
+| `GROQ_API_KEY` | Optional | Groq API key for AI query understanding |
+| `GROQ_MODEL` | Optional | Override Groq model (default: `openai/gpt-oss-20b`) |
+
+### Web dashboard (`web/.env.local`)
+
+| Variable | Required | Description |
+|---|---|---|
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | ✅ Yes | Clerk publishable key (safe for browser) |
+| `CLERK_SECRET_KEY` | ✅ Yes | Clerk secret key — **server-side only** |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | Yes | `/sign-in` |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | Yes | `/sign-up` |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` | Yes | `/dashboard` |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` | Yes | `/dashboard` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Cloud mode | `https://your-project.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Cloud mode | Supabase anon key (safe for browser) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Cloud mode | **Server-side only** — never expose |
+| `GROQ_API_KEY` | Optional | AI query understanding (server-side only from Phase 1) |
+| `GITHUB_TOKEN` | Optional | Fallback GitHub token when user has no OAuth token |
+| `VERCEL` | Auto | Set to `1` by Vercel — do not set manually |
+
+### Future (Phase 2+)
+
+| Variable | Phase | Description |
+|---|---|---|
+| `MCP_SERVER_URL` | 2 | Public URL of the remote MCP endpoint |
+| `MCP_RESOURCE_IDENTIFIER` | 3 | OAuth resource identifier for token audience |
+| `OAUTH_ISSUER_URL` | 3 | Authorization server issuer URL |
+| `OAUTH_SIGNING_KEY_REFERENCE` | 3 | Reference to JWT signing key |
+| `REDIS_URL` | 2 | Rate limiting and session cache |
+| `SENTRY_DSN` | 7 | Error monitoring |
+
+---
+
+## 15. How to Run Locally
+
+### Prerequisites
+
+- Node.js ≥ 18 (v24 recommended)
+- Git
+- A GitHub account
+
+### CLI
+
+```bash
+# Clone
+git clone https://github.com/TejasRawool186/Reposoul
+cd Reposoul
+
+# Install
+npm install
+
+# Configure
+cp .env.example .env
+# Edit .env — add GITHUB_TOKEN
+
+# Build
+npm run build
+
+# Use
+npx reposoul hunt --language typescript --min-stars 500
+npx reposoul analyze lodash/lodash
+npx reposoul blueprint lodash/lodash
+```
+
+### Web dashboard
+
+```bash
+# In repo root — build the services the web app loads from dist/
+npm run build
+
+# In web/
+cd web
+npm install
+
+# Configure
+# Create web/.env.local from .env.example
+# Minimum required: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY + CLERK_SECRET_KEY
+# Optional: NEXT_PUBLIC_SUPABASE_URL + keys (for cloud/multi-user mode)
+
+# Run
+npm run dev
+# → http://localhost:3000
+```
+
+### MCP server (local Kiro integration)
+
+```bash
+# Build first
+npm run build
+
+# Configure in .kiro/settings/mcp.json:
+{
+  "mcpServers": {
+    "reposoul": {
+      "command": "node",
+      "args": ["dist/mcp/server.js"],
+      "env": { "GITHUB_TOKEN": "${env:GITHUB_TOKEN}" }
+    }
+  }
+}
+```
+
+### Apply Supabase migrations (optional — only for multi-user cloud mode)
+
+```bash
+# After creating a Supabase project:
+psql $DATABASE_URL -f supabase/migrations/001_initial_schema.sql
+psql $DATABASE_URL -f supabase/migrations/002_rls_helper.sql
+```
+
+### Run tests
+
+```bash
+npm test          # 496 unit tests
+npm run typecheck # TypeScript check (CLI)
+cd web; npx tsc --noEmit  # TypeScript check (web)
+```
