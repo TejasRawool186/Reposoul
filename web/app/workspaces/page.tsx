@@ -19,21 +19,9 @@ import { SoulMascot } from '@/components/SoulMascot';
 import { PageEnter } from '@/components/MotionPrimitives';
 import { useToken } from '@/lib/token-context';
 import { triggerHaptic } from '@/lib/haptics';
+import { normalizeWorkspace, type NormalizedWorkspace } from '@/lib/workspace-normalize';
 
-interface WorkspaceEntry {
-  id: string;
-  repository: string;
-  workspacePath: string;
-  createdAt: string;
-  lastAccessedAt: string;
-  status: 'ready' | 'cloning' | 'error' | 'missing';
-  statusNote: string | null;
-  hasClone: boolean;
-  hasBlueprint: boolean;
-  defaultBranch: string | null;
-  headCommit: string | null;
-  tags: string[];
-}
+type WorkspaceEntry = NormalizedWorkspace;
 
 function statusBadgeVariant(status: WorkspaceEntry['status']): 'success' | 'warning' | 'error' | 'muted' {
   switch (status) {
@@ -45,7 +33,10 @@ function statusBadgeVariant(status: WorkspaceEntry['status']): 'success' | 'warn
 }
 
 function relativeTime(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
+  if (!iso) return 'recently';
+  const parsed = new Date(iso).getTime();
+  if (Number.isNaN(parsed)) return 'recently';
+  const diff = Math.max(0, Date.now() - parsed);
   const mins = Math.floor(diff / 60_000);
   const hours = Math.floor(diff / 3_600_000);
   const days = Math.floor(diff / 86_400_000);
@@ -74,7 +65,7 @@ export default function WorkspacesPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Failed to load workspaces');
-      setWorkspaces(data.workspaces ?? []);
+      setWorkspaces((data.workspaces ?? []).map(normalizeWorkspace));
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -98,6 +89,13 @@ export default function WorkspacesPage() {
       if (res.ok) {
         triggerHaptic('success');
         setOpenResult({ id, msg: `Opened in ${data.editor ?? 'Kiro'}`, ok: true });
+      } else if (data?.code === 'LOCAL_AGENT_REQUIRED') {
+        triggerHaptic('tap');
+        setOpenResult({
+          id,
+          msg: 'Cloud Chamber active — click Inspect Chamber to stream Kiro Remote MCP updates, or connect via Control Room -> Kiro IDE.',
+          ok: true,
+        });
       } else {
         triggerHaptic('error');
         setOpenResult({ id, msg: data.error ?? 'Failed to open editor', ok: false });

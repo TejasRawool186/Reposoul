@@ -57,6 +57,7 @@ function RecBanner({ rec, reason }: { rec: Recommendation; reason?: string }) {
 function BlueprintWorkspaceCTA({ owner, repo }: { owner: string; repo: string }) {
   const [status, setStatus] = useState<'idle' | 'creating' | 'opening' | 'done' | 'error'>('idle');
   const [msg, setMsg] = useState('');
+  const [createdId, setCreatedId] = useState<string | null>(null);
 
   async function handleOpen() {
     setStatus('creating');
@@ -81,11 +82,20 @@ function BlueprintWorkspaceCTA({ owner, repo }: { owner: string; repo: string })
       const createData = await createRes.json();
       if (!createRes.ok) throw new Error(createData.error ?? 'Failed to create workspace');
       const wsId = createData.workspace.id;
+      setCreatedId(wsId);
 
       setStatus('opening');
       const openRes = await fetch(`/api/workspaces/${wsId}/open`, { method: 'POST' });
       const openData = await openRes.json();
-      if (!openRes.ok) throw new Error(openData.error ?? 'Failed to open in Kiro');
+      if (!openRes.ok) {
+        if (openData?.code === 'LOCAL_AGENT_REQUIRED') {
+          triggerHaptic('success');
+          setStatus('done');
+          setMsg('Resurrection Chamber registered! Open the chamber below to watch live Kiro Remote MCP task & validation updates.');
+          return;
+        }
+        throw new Error(openData.error ?? 'Failed to open in Kiro');
+      }
 
       triggerHaptic('success');
       setStatus('done');
@@ -107,7 +117,7 @@ function BlueprintWorkspaceCTA({ owner, repo }: { owner: string; repo: string })
         <div>
           <p className="text-sm font-semibold text-text-primary">Ready to launch the Resurrection Chamber?</p>
           <p className="text-xs text-text-secondary mt-0.5">
-            Register a local workspace for this blueprint and open it in Kiro IDE, or run via CLI:
+            Register a Resurrection Chamber for this blueprint and stream updates from Kiro IDE, or clone locally via CLI:
           </p>
           <p className="text-xs text-primary mt-1.5 font-mono">
             reposoul workspace {owner}/{repo}
@@ -127,15 +137,17 @@ function BlueprintWorkspaceCTA({ owner, repo }: { owner: string; repo: string })
           disabled={status === 'done'}
         >
           {status === 'creating'
-            ? 'Creating workspace…'
+            ? 'Creating chamber…'
             : status === 'opening'
-              ? 'Opening Kiro…'
+              ? 'Connecting…'
               : status === 'done'
-                ? 'Opened ✓'
-                : 'Open in Kiro'}
+                ? 'Chamber Ready ✓'
+                : 'Launch Chamber'}
         </Button>
-        <Link href="/workspaces">
-          <Button size="sm" variant="secondary">View Chambers</Button>
+        <Link href={createdId ? `/workspaces/${createdId}` : '/workspaces'}>
+          <Button size="sm" variant="secondary">
+            {createdId ? 'Open Chamber →' : 'View Chambers'}
+          </Button>
         </Link>
       </div>
     </div>

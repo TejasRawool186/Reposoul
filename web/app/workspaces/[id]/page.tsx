@@ -17,6 +17,7 @@ import { ValidationTab } from '@/components/workspace/ValidationTab';
 import { TasksTab } from '@/components/workspace/TasksTab';
 import { ReleaseTab } from '@/components/workspace/ReleaseTab';
 import { triggerHaptic } from '@/lib/haptics';
+import { normalizeWorkspace } from '@/lib/workspace-normalize';
 
 type TabId = 'overview' | 'files' | 'git' | 'validation' | 'tasks' | 'release';
 
@@ -74,7 +75,7 @@ export default function WorkspaceDetailPage() {
 
       const wsData = await wsRes.json();
       if (!wsRes.ok) throw new Error(wsData.error ?? 'Workspace not found');
-      setWorkspace(wsData.workspace);
+      setWorkspace(normalizeWorkspace(wsData.workspace));
 
       if (stRes.ok) setStatus(await stRes.json());
       if (monRes.ok) {

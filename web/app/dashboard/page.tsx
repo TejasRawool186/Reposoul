@@ -23,6 +23,7 @@ import { PageEnter } from '@/components/MotionPrimitives';
 import { useToken } from '@/lib/token-context';
 import { parseOwnerRepo } from '@/lib/format';
 import { triggerHaptic } from '@/lib/haptics';
+import { normalizeWorkspace } from '@/lib/workspace-normalize';
 
 export default function CryptPage() {
   const router = useRouter();
@@ -58,7 +59,7 @@ export default function CryptPage() {
       }
       if (wsRes.status === 'fulfilled' && wsRes.value.ok) {
         const d = await wsRes.value.json();
-        setRecentWorkspaces((d.workspaces ?? []).slice(0, 4));
+        setRecentWorkspaces((d.workspaces ?? []).slice(0, 4).map(normalizeWorkspace));
       }
     } catch (e: any) {
       setFetchError(e?.message ?? 'Failed to load dashboard state');
