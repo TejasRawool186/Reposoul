@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@clerk/nextjs/server';
 import { buildGitHubAuth, getDistModule } from '@/lib/reposoul-server';
 
 export const runtime = 'nodejs';
@@ -6,6 +7,10 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    const { userId } = await auth();
+    if (!userId) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
     const token = req.headers.get('x-github-token') ?? '';
     // SECURITY: Groq key must come from server env only — never from client headers
     const groqApiKey = process.env.GROQ_API_KEY ?? '';
@@ -21,8 +26,8 @@ export async function POST(req: NextRequest) {
     const { RepositoryAnalyzer }       = getDistModule('./services/analyzer');
     const { SemanticDiscoveryService } = getDistModule('./services/semantic-discovery');
 
-    const auth     = buildGitHubAuth(token);
-    const github   = new GitHubService(auth);
+    const githubAuth = buildGitHubAuth(token);
+    const github     = new GitHubService(githubAuth);
     const analyzer = new RepositoryAnalyzer(github);
 
     const discovery = new SemanticDiscoveryService(github, analyzer, {

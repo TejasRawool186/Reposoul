@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@clerk/nextjs/server';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import os from 'os';
@@ -34,6 +35,10 @@ async function runVersion(cmd: string, args: string[]): Promise<string | null> {
  * Returns a snapshot of the local environment required to run the REPOSOUL Local Agent.
  */
 export async function GET(_req: NextRequest) {
+  const { userId } = await auth();
+  if (!userId) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
   if (isVercelServerless()) {
     return localAgentUnavailableResponse('Local environment inspection (Node, Git, Kiro IDE)');
   }

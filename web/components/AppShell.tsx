@@ -16,6 +16,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isLanding =
     pathname === '/' ||
     pathname?.startsWith('/landing') ||
+    pathname?.startsWith('/docs') ||
     pathname?.startsWith('/sign-in') ||
     pathname?.startsWith('/sign-up') ||
     pathname?.startsWith('/oauth');

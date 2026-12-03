@@ -12,6 +12,7 @@ import {
   Sparkles,
   ArrowRight,
   CheckCircle2,
+  BookOpen,
 } from 'lucide-react';
 import { SoulMascot } from '@/components/SoulMascot';
 import { GraveyardTombstone, type TombstoneVariant } from '@/components/GraveyardTombstone';
@@ -143,6 +144,9 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
             <a href="#features" className="hidden md:block text-xs text-text-secondary hover:text-primary transition-colors">
               Workbench
             </a>
+            <Link href="/docs" className="text-xs text-text-secondary hover:text-primary transition-colors">
+              Docs
+            </Link>
 
             {withClerkAuth ? (
               <>
@@ -223,35 +227,29 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
             blueprint, and rebuild them in a live local workspace.
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-3.5">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 w-full sm:w-auto">
             <Link
-              href="/discover"
+              href="/dashboard"
               onClick={() => triggerHaptic('tap')}
-              className="tactile-btn inline-flex items-center gap-2 px-7 py-3 rounded-pill font-semibold text-sm bg-phoenix-rise text-[#09090B] shadow-glow"
+              className="tactile-btn inline-flex items-center justify-center gap-2 px-7 py-3 rounded-pill font-semibold text-sm bg-phoenix-rise text-[#09090B] shadow-glow min-w-[220px]"
             >
               <span>Enter the Graveyard</span>
               <ArrowRight className="w-4 h-4" aria-hidden />
             </Link>
             <Link
-              href="/dashboard"
+              href="/docs"
               onClick={() => triggerHaptic('tap')}
-              className="tactile-btn inline-flex items-center gap-2 px-6 py-3 rounded-pill font-medium text-sm border border-border bg-surface text-text-primary hover:border-primary/40 hover:text-primary"
+              className="tactile-btn inline-flex items-center justify-center gap-2 px-6 py-3 rounded-pill font-medium text-sm border border-border bg-surface text-text-primary hover:border-primary/40 hover:text-primary min-w-[220px]"
             >
-              Open The Crypt
-            </Link>
-            <Link
-              href="/setup"
-              onClick={() => triggerHaptic('tap')}
-              className="tactile-btn inline-flex items-center gap-2 px-6 py-3 rounded-pill font-medium text-sm border border-border text-text-secondary hover:border-primary/40 hover:text-primary"
-            >
-              Setup Guide
+              <BookOpen className="w-4 h-4" aria-hidden />
+              <span>Documentation &amp; Setup</span>
             </Link>
           </div>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] font-mono text-text-muted uppercase tracking-wider">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-success" aria-hidden />
-              12 MCP Tools
+              15 Cloud MCP Tools
             </span>
             <span>·</span>
             <span>Real GitHub &amp; Git Inspection</span>
@@ -477,8 +475,8 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
             </div>
             <p className="font-display-italic text-text-muted text-xs">Give abandoned software a second life.</p>
             <div className="flex items-center gap-4 text-xs text-text-secondary">
+              <Link href="/docs" className="hover:text-primary transition-colors">Docs</Link>
               <Link href="/discover" className="hover:text-primary transition-colors">Graveyard</Link>
-              <Link href="/setup" className="hover:text-primary transition-colors">Setup</Link>
               <Link href="/dashboard" className="hover:text-primary transition-colors">Dashboard</Link>
               <a
                 href="https://github.com/TejasRawool186/Reposoul"

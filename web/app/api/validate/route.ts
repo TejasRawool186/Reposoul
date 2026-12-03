@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@clerk/nextjs/server';
 import { getReposoulHunter } from '@/lib/reposoul-server';
 
 export const runtime = 'nodejs';
@@ -11,6 +12,10 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: NextRequest) {
   try {
+    const { userId } = await auth();
+    if (!userId) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
     const token = req.headers.get('x-github-token') ?? '';
     const { searchParams } = new URL(req.url);
     const repo = searchParams.get('repo');

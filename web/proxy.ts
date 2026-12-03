@@ -2,46 +2,65 @@ import { clerkMiddleware } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 
 /**
- * Public paths — no sign-in required.
- * Anything not matching stays protected and redirects to /sign-in.
+ * Public routes — accessible without authentication:
+ *   - Landing pages (`/`, `/landing`)
+ *   - Interactive Product Documentation (`/docs`, `/docs/*`)
+ *   - Clerk Sign-in / Sign-up flows (`/sign-in`, `/sign-up`)
+ *   - OAuth 2.1 Discovery, JWKS & Token endpoints (`/.well-known/*`, `/api/oauth/*`)
+ *   - Remote MCP Server (`/api/mcp` validates OAuth 2.1 Bearer JWTs; `/api/mcp/health` is public status)
+ *   - Local Agent endpoints (`/api/agent/*` enforces device Bearer or Clerk auth per route)
+ *   - Clerk Production proxy (`/__clerk/*`) & static assets
+ *
+ * Everything else (including `/dashboard`, `/discover`, `/saved`, `/workspaces/*`,
+ * `/investigate/*`, `/blueprint/*`, `/setup`, `/settings/*`, and workbench APIs)
+ * strictly requires authentication.
  */
 const PUBLIC_PATHS = [
   '/',
   '/landing',
-  '/discover',
-  '/setup',
+  '/docs',
   '/sign-in',
   '/sign-up',
 ];
 
 const PUBLIC_PREFIXES = [
   '/landing/',
-  '/discover/',
-  '/setup/',
+  '/docs/',
   '/sign-in/',
   '/sign-up/',
-  '/.well-known/', // OAuth 2.1 Protected Resource + Authorization Server Metadata + JWKS
-  '/api/oauth/',   // OAuth 2.1 DCR, token, revoke (authorize checks auth() internally)
-  '/api/agent/',   // Local Agent API — device token or Clerk auth() enforced per route
-  '/api/mcp',      // Remote MCP — OAuth 2.1 Bearer JWT validated in server-http.ts
-  '/api/search',
-  '/api/setup/',
+  '/.well-known/',
+  '/api/oauth/',
+  '/api/agent/',
+  '/api/mcp',
   '/_next/',
   '/mascot/',
   '/favicon',
-  '/__clerk/',   // Clerk Production Frontend API proxy
+  '/icon',
+  '/apple-icon',
+  '/manifest',
+  '/__clerk/',
 ];
 
 function isPublic(pathname: string): boolean {
   if (PUBLIC_PATHS.includes(pathname)) return true;
-  return PUBLIC_PREFIXES.some(p => pathname.startsWith(p));
+  return PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
 }
 
 export default clerkMiddleware(
   async (auth, req) => {
     const { pathname } = req.nextUrl;
     if (!isPublic(pathname)) {
-      await auth.protect();
+      if (pathname.startsWith('/api/')) {
+        const { userId } = await auth();
+        if (!userId) {
+          return NextResponse.json(
+            { error: 'Authentication required' },
+            { status: 401 },
+          );
+        }
+      } else {
+        await auth.protect();
+      }
     }
     return NextResponse.next();
   },
