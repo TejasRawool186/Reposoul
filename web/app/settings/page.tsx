@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Moon, Flame, Skull, Sparkles, Vibrate, Eye, CheckCircle2 } from 'lucide-react';
+import Link from 'next/link';
+import { Moon, Flame, Skull, Sparkles, Vibrate, Eye, CheckCircle2, Plug, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { SoulMascot } from '@/components/SoulMascot';
 import { PageEnter } from '@/components/MotionPrimitives';
@@ -255,6 +256,58 @@ export default function SettingsPage() {
           <span>{saved}</span>
         </div>
       )}
+
+      {/* Integrations, Security & Devices */}
+      <Section
+        id="kiro-integration"
+        title="Integrations, Security & Devices"
+        description="Manage your Kiro IDE OAuth connection, inspect audit logs and active sessions, or prepare paired Local Agents."
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-elevated rounded-lg border border-border">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-lg bg-primary/15 border border-primary/35 flex items-center justify-center text-primary shrink-0">
+              <Plug className="w-4 h-4" aria-hidden />
+            </div>
+            <div>
+              <p className="text-sm font-medium text-text-primary">REPOSOUL Remote MCP for Kiro</p>
+              <p className="text-xs text-text-muted mt-0.5">
+                One-click Kiro installation, live OAuth connection status, and tool permissions.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/settings/integrations/kiro"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary/90 shrink-0"
+          >
+            <span>Manage Kiro Integration</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+          </Link>
+        </div>
+
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          <Link
+            href="/settings/integrations"
+            className="rounded-lg border border-border bg-elevated/60 p-3 text-xs hover:border-primary/40 transition-colors"
+          >
+            <div className="font-semibold text-text-primary">All Integrations →</div>
+            <div className="text-text-muted mt-0.5">Kiro IDE, GitHub OAuth &amp; bridges</div>
+          </Link>
+          <Link
+            href="/settings/security"
+            className="rounded-lg border border-border bg-elevated/60 p-3 text-xs hover:border-primary/40 transition-colors"
+          >
+            <div className="font-semibold text-text-primary">Security &amp; Audit Log →</div>
+            <div className="text-text-muted mt-0.5">Active sessions, revocation &amp; logs</div>
+          </Link>
+          <Link
+            href="/settings/devices"
+            className="rounded-lg border border-border bg-elevated/60 p-3 text-xs hover:border-primary/40 transition-colors"
+          >
+            <div className="font-semibold text-text-primary">Connected Devices →</div>
+            <div className="text-text-muted mt-0.5">Optional Local Agent pairing</div>
+          </Link>
+        </div>
+      </Section>
 
       {/* Atmosphere Presets */}
       <Section
