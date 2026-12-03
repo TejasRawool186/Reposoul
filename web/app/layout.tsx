@@ -7,6 +7,7 @@ import { SmoothScrollProvider } from '@/components/SmoothScrollProvider';
 import { TokenProvider } from '@/lib/token-context';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://reposoul.vercel.app'),
   title: 'REPOSOUL — Open Source Resurrection Workbench',
   description:
     'Give abandoned software a second life. Discover abandoned repositories, investigate their condition, generate revival blueprints, and rebuild them with Kiro IDE.',

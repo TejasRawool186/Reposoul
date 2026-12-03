@@ -19,6 +19,7 @@
  *   Writes to Supabase `mcp_audit_logs` when configured.
  */
 
+import fs from 'fs';
 import path from 'path';
 import { createRequire } from 'module';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -44,15 +45,31 @@ import { z } from 'zod';
 // (falling back to createRequire in Turbopack/dev) so CJS require works everywhere.
 declare const __non_webpack_require__: NodeRequire | undefined;
 
-const webNodeModules = path.join(process.cwd(), 'node_modules');
-const webAnchor      = path.join(webNodeModules, '__placeholder__.js');
+function resolveMcpSdkBase(): { sdkBase: string; anchor: string } {
+  const candidates = [
+    path.join(process.cwd(), 'node_modules', '@modelcontextprotocol', 'sdk', 'dist', 'cjs'),
+    path.join(process.cwd(), '..', 'node_modules', '@modelcontextprotocol', 'sdk', 'dist', 'cjs'),
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'server', 'mcp.js'))) {
+      return {
+        sdkBase: dir,
+        anchor:  path.join(path.resolve(dir, '..', '..', '..'), '__placeholder__.js'),
+      };
+    }
+  }
+  const fallbackRoot = path.join(process.cwd(), 'node_modules');
+  return {
+    sdkBase: path.join(fallbackRoot, '@modelcontextprotocol', 'sdk', 'dist', 'cjs'),
+    anchor:  path.join(fallbackRoot, '__placeholder__.js'),
+  };
+}
+
+const { sdkBase, anchor: webAnchor } = resolveMcpSdkBase();
 const webRequire: NodeRequire =
   typeof __non_webpack_require__ === 'function'
     ? (__non_webpack_require__('module') as typeof import('module')).createRequire(webAnchor)
     : createRequire(webAnchor);
-
-// Use the full resolved path — not a subpath import — to avoid double-resolution
-const sdkBase = path.join(webNodeModules, '@modelcontextprotocol', 'sdk', 'dist', 'cjs');
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { McpServer }  = webRequire(path.join(sdkBase, 'server', 'mcp.js')) as any;
