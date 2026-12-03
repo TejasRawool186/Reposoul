@@ -8,6 +8,7 @@
  */
 
 import { getSupabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
+import { getDistModule } from '@/lib/reposoul-server';
 
 // Use a minimal local type to avoid cross-package import paths
 // The full GitHubRepository object is stored as JSONB and returned as-is
@@ -99,9 +100,7 @@ async function removeCloud(profileId: string, id: string): Promise<boolean> {
 // ─── Local-JSON fallback ──────────────────────────────────────────────────────
 
 function getLocalService() {
-  // Dynamic require keeps this out of the client bundle
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { SavedRepoService } = require('../../../../dist/services/saved-repo-service');
+  const { SavedRepoService } = getDistModule('./services/saved-repo-service');
   return new SavedRepoService() as any;
 }
 

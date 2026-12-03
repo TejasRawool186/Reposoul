@@ -29,9 +29,13 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'release', label: 'Release' },
 ];
 
-function connLabel(state: string): { cls: string; text: string } {
+function connLabel(state: string, mode: 'realtime' | 'sse'): { cls: string; text: string } {
   switch (state) {
-    case 'connected': return { cls: 'border-success/35 bg-success/10 text-success', text: 'SSE Connected' };
+    case 'connected':
+      return {
+        cls:  'border-success/35 bg-success/10 text-success',
+        text: mode === 'realtime' ? 'Realtime Live' : 'SSE Connected',
+      };
     case 'connecting': return { cls: 'border-warning/35 bg-warning/10 text-warning', text: 'Connecting…' };
     case 'error': return { cls: 'border-error/35 bg-error/10 text-error', text: 'Stream Offline' };
     default: return { cls: 'border-border bg-surface text-text-muted', text: 'Disconnected' };
@@ -53,6 +57,7 @@ export default function WorkspaceDetailPage() {
   const {
     events,
     connectionState,
+    transportMode,
     connect: reconnect,
   } = useWorkspaceEvents(id ?? null, { autoStart: false });
 
@@ -136,7 +141,7 @@ export default function WorkspaceDetailPage() {
 
   if (!workspace) return null;
 
-  const conn = connLabel(connectionState);
+  const conn = connLabel(connectionState, transportMode);
 
   return (
     <PageEnter className="flex flex-col gap-6">

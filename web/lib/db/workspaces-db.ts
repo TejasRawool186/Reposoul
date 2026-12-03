@@ -10,6 +10,7 @@
  */
 
 import { getSupabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
+import { getDistModule } from '@/lib/reposoul-server';
 
 export interface WorkspaceRow {
   id:               string;
@@ -177,8 +178,7 @@ function rowToWorkspaceRow(r: any): WorkspaceRow {
 // ─── Local-JSON fallback ──────────────────────────────────────────────────────
 
 function getLocalRegistry() {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { WorkspaceRegistry } = require('../../../../dist/services/workspace-registry');
+  const { WorkspaceRegistry } = getDistModule('./services/workspace-registry');
   const reg = new WorkspaceRegistry() as any;
   reg.reconcile();
   return reg;

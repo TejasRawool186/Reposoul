@@ -8,6 +8,7 @@
  */
 
 import { getSupabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
+import { getDistModule } from '@/lib/reposoul-server';
 
 export interface SearchHistoryRow {
   id:            string;
@@ -117,8 +118,7 @@ async function clearCloud(profileId: string): Promise<void> {
 // ─── Local-JSON fallback ──────────────────────────────────────────────────────
 
 function getLocalService() {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { SearchHistoryService } = require('../../../../dist/services/search-history-service');
+  const { SearchHistoryService } = getDistModule('./services/search-history-service');
   return new SearchHistoryService() as any;
 }
 
