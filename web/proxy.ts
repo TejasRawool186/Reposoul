@@ -29,6 +29,7 @@ const PUBLIC_PREFIXES = [
   '/_next/',
   '/mascot/',
   '/favicon',
+  '/__clerk/',   // Clerk Production Frontend API proxy
 ];
 
 function isPublic(pathname: string): boolean {
@@ -36,17 +37,23 @@ function isPublic(pathname: string): boolean {
   return PUBLIC_PREFIXES.some(p => pathname.startsWith(p));
 }
 
-export default clerkMiddleware(async (auth, req) => {
-  const { pathname } = req.nextUrl;
-  if (!isPublic(pathname)) {
-    await auth.protect();
-  }
-  return NextResponse.next();
-});
+export default clerkMiddleware(
+  async (auth, req) => {
+    const { pathname } = req.nextUrl;
+    if (!isPublic(pathname)) {
+      await auth.protect();
+    }
+    return NextResponse.next();
+  },
+  {
+    frontendApiProxy: { enabled: true },
+  },
+);
 
 export const config = {
   matcher: [
     '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|mp3|wav|ogg|csv|docx?|xlsx?|zip|webmanifest)).*)',
     '/(api|trpc)(.*)',
+    '/__clerk/(.*)',
   ],
 };
