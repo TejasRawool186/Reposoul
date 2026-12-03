@@ -10,8 +10,10 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { auth, currentUser } from '@clerk/nextjs/server';
+import { auth, clerkClient, currentUser } from '@clerk/nextjs/server';
 import { upsertProfile, getProfileId, isSupabaseConfigured } from '@/lib/supabase';
+import { encryptSecret } from '@/lib/oauth/keys';
+import { saveUserGitHubToken } from '@/lib/oauth/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,7 +38,20 @@ export async function POST(_req: NextRequest) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
+    // Sync user's GitHub OAuth token from Clerk (server-side only, encrypted at rest)
+    let githubToken = '';
+    try {
+      const clerk    = await clerkClient();
+      const tokenRes = await clerk.users.getUserOauthAccessToken(userId, 'github');
+      githubToken    = tokenRes?.data?.[0]?.token ?? '';
+    } catch {
+      // Optional — user may not have GitHub OAuth linked
+    }
+
     if (!isSupabaseConfigured()) {
+      if (githubToken) {
+        await saveUserGitHubToken(userId, githubToken).catch(() => {});
+      }
       return NextResponse.json({ profile: localProfile(userId) });
     }
 
@@ -47,11 +62,12 @@ export async function POST(_req: NextRequest) {
     );
 
     const profileId = await upsertProfile({
-      clerkUserId:    userId,
-      githubUsername: githubAccount?.username ?? user?.username ?? null,
-      email:          user?.primaryEmailAddress?.emailAddress ?? null,
-      displayName:    user?.fullName ?? user?.firstName ?? null,
-      avatarUrl:      user?.imageUrl ?? null,
+      clerkUserId:          userId,
+      githubUsername:       githubAccount?.username ?? user?.username ?? null,
+      email:                user?.primaryEmailAddress?.emailAddress ?? null,
+      displayName:          user?.fullName ?? user?.firstName ?? null,
+      avatarUrl:            user?.imageUrl ?? null,
+      githubTokenEncrypted: githubToken ? encryptSecret(githubToken) : null,
     });
 
     return NextResponse.json({

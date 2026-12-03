@@ -5,25 +5,51 @@
  * createRequire(). Stateless Streamable HTTP transport — one McpServer
  * instance per request.
  *
- * Authentication:
- *   Phase 2: GitHub token from Authorization: Bearer or x-github-token header.
- *   Phase 3: JWT from OAuth authorization server (validate + extract userId).
+ * Authentication (Phase 3 — OAuth 2.1):
+ *   - Requires `Authorization: Bearer <jwt>` issued by the REPOSOUL OAuth 2.1 server.
+ *   - Validates RS256 signature (JWKS), issuer, audience, expiry, and revocation
+ *     against `mcp_connections`.
+ *   - Resolves `userId` from the JWT `sub` claim (Clerk user ID) — never `'anonymous'`.
+ *   - Resolves `githubToken` per-user from Supabase `profiles` (encrypted) / Clerk OAuth
+ *     — never shares `process.env.GITHUB_TOKEN`.
+ *   - Enforces required OAuth scope per tool (`TOOL_REQUIRED_SCOPE`), returning
+ *     HTTP 403 `insufficient_scope` with `WWW-Authenticate` when missing.
  *
  * Audit:
- *   Writes to Supabase mcp_audit_logs when configured.
- *   Anonymous calls (no userId) are not audited.
+ *   Writes to Supabase `mcp_audit_logs` when configured.
  */
 
 import path from 'path';
 import { createRequire } from 'module';
-import crypto from 'crypto';
 import { isSupabaseConfigured } from '@/lib/supabase';
+import {
+  getIssuerUrl,
+  TokenValidationError,
+  verifyAccessToken,
+} from '@/lib/oauth/jwt';
+import {
+  getRequiredScopeForTool,
+  hasRequiredScope,
+  REMOTE_MCP_SCOPES,
+} from '@/lib/oauth/scopes';
+import {
+  resolveUserGitHubToken,
+  touchMcpConnection,
+} from '@/lib/oauth/store';
+import { logWarn, reportServerError } from '@/lib/logger';
 import { CloudMcpHandlers, type AuditEntry, type CloudCallContext } from './cloud-handlers';
 import { z } from 'zod';
 
-// Load SDK from web/node_modules using createRequire so CJS require works
+// Load SDK from web/node_modules using __non_webpack_require__ in Webpack builds
+// (falling back to createRequire in Turbopack/dev) so CJS require works everywhere.
+declare const __non_webpack_require__: NodeRequire | undefined;
+
 const webNodeModules = path.join(process.cwd(), 'node_modules');
-const webRequire     = createRequire(path.join(webNodeModules, '__placeholder__.js'));
+const webAnchor      = path.join(webNodeModules, '__placeholder__.js');
+const webRequire: NodeRequire =
+  typeof __non_webpack_require__ === 'function'
+    ? (__non_webpack_require__('module') as typeof import('module')).createRequire(webAnchor)
+    : createRequire(webAnchor);
 
 // Use the full resolved path — not a subpath import — to avoid double-resolution
 const sdkBase = path.join(webNodeModules, '@modelcontextprotocol', 'sdk', 'dist', 'cjs');
@@ -42,29 +68,119 @@ export const MCP_SERVER_INFO = {
                'and generate revival blueprints.',
 };
 
-// ─── Token / context resolution ──────────────────────────────────────────────
+// ─── OAuth / Bearer Token Validation ──────────────────────────────────────────
 
-function extractToken(request: Request): string {
+function extractBearerToken(request: Request): string {
   const auth = request.headers.get('authorization') ?? '';
-  if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
-  return request.headers.get('x-github-token') ?? '';
+  if (auth.toLowerCase().startsWith('bearer ')) {
+    return auth.slice(7).trim();
+  }
+  return '';
 }
 
-function resolveContext(request: Request): CloudCallContext {
-  const token = extractToken(request);
-  return {
-    userId:          'anonymous',   // Phase 3: resolve from JWT sub
-    profileId:       null,          // Phase 3: lookup from Supabase
-    githubToken:     token || (process.env.GITHUB_TOKEN ?? ''),
-    isAuthenticated: token.length > 0,
-  };
+function buildWwwAuthenticateHeader(
+  request: Request,
+  opts: { error?: string; errorDescription?: string; scope?: string },
+): string {
+  const origin              = getIssuerUrl(request);
+  const resourceMetadataUrl = `${origin}/.well-known/oauth-protected-resource`;
+  const parts: string[]     = [
+    'Bearer realm="reposoul"',
+    `resource_metadata="${resourceMetadataUrl}"`,
+  ];
+  if (opts.error) parts.push(`error="${opts.error}"`);
+  if (opts.errorDescription) {
+    parts.push(`error_description="${opts.errorDescription.replace(/"/g, "'")}"`);
+  }
+  if (opts.scope) parts.push(`scope="${opts.scope}"`);
+  return parts.join(', ');
+}
+
+function unauthorizedResponse(request: Request, message: string, errorCode?: string): Response {
+  return new Response(
+    JSON.stringify({
+      error:             errorCode ?? 'unauthorized',
+      error_description: message,
+    }),
+    {
+      status:  401,
+      headers: {
+        'Content-Type':     'application/json',
+        'WWW-Authenticate': buildWwwAuthenticateHeader(request, {
+          error:            errorCode,
+          errorDescription: errorCode ? message : undefined,
+          scope:            REMOTE_MCP_SCOPES.join(' '),
+        }),
+      },
+    },
+  );
+}
+
+function insufficientScopeResponse(
+  request: Request,
+  toolName: string,
+  requiredScope: string,
+  rpcId: unknown,
+): Response {
+  const message = `Insufficient scope: tool "${toolName}" requires scope "${requiredScope}".`;
+  return new Response(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id:      rpcId ?? null,
+      error: {
+        code:    -32003,
+        message,
+        data: { required_scope: requiredScope, tool: toolName },
+      },
+    }),
+    {
+      status:  403,
+      headers: {
+        'Content-Type':     'application/json',
+        'WWW-Authenticate': buildWwwAuthenticateHeader(request, {
+          error:            'insufficient_scope',
+          errorDescription: message,
+          scope:            requiredScope,
+        }),
+      },
+    },
+  );
+}
+
+/**
+ * Inspect pre-parsed JSON-RPC payload for `tools/call` requests so missing
+ * scopes fail fast at the HTTP layer with 403 `WWW-Authenticate: insufficient_scope`
+ * (allowing Kiro step-up re-authorization) before invoking any MCP handler.
+ */
+function checkBodyToolScopes(
+  parsedBody: unknown,
+  grantedScopes: readonly string[],
+): { toolName: string; requiredScope: string; rpcId: unknown } | null {
+  const messages = Array.isArray(parsedBody) ? parsedBody : [parsedBody];
+  for (const msg of messages) {
+    if (!msg || typeof msg !== 'object') continue;
+    const rpc = msg as Record<string, unknown>;
+    if (rpc.method === 'tools/call') {
+      const params   = (rpc.params ?? {}) as Record<string, unknown>;
+      const toolName = typeof params.name === 'string' ? params.name : '';
+      if (!toolName) continue;
+      if (!hasRequiredScope(grantedScopes, toolName)) {
+        return {
+          toolName,
+          requiredScope: getRequiredScopeForTool(toolName) ?? 'repos:read',
+          rpcId:         rpc.id ?? null,
+        };
+      }
+    }
+  }
+  return null;
 }
 
 // ─── Audit writer ─────────────────────────────────────────────────────────────
 
 async function writeAuditLog(entry: AuditEntry): Promise<void> {
   if (!isSupabaseConfigured()) return;
-  if (entry.userId === 'anonymous') return;  // Phase 3: real userId replaces this
+  if (!entry.userId || entry.userId === 'anonymous') return;
   try {
     const { getSupabaseAdmin } = await import('@/lib/supabase');
     const db = getSupabaseAdmin();
@@ -72,9 +188,12 @@ async function writeAuditLog(entry: AuditEntry): Promise<void> {
       .from('profiles').select('id').eq('clerk_user_id', entry.userId).single();
     if (!profile) return;
     await db.from('mcp_audit_logs').insert({
-      user_id: profile.id, tool_name: entry.toolName,
-      arguments_hash: entry.argumentsHash, result_summary: entry.resultSummary,
-      duration_ms: entry.durationMs, created_at: entry.timestamp,
+      user_id:        profile.id,
+      tool_name:      entry.toolName,
+      arguments_hash: entry.argumentsHash,
+      result_summary: entry.resultSummary,
+      duration_ms:    entry.durationMs,
+      created_at:     entry.timestamp,
     });
   } catch { /* audit failure must not surface to users */ }
 }
@@ -150,21 +269,150 @@ function buildMcpServer(ctx: CloudCallContext) {
     () => wrap('get_rate_limit', () => handlers.getRateLimit(ctx))(),
   );
 
+  // ─── Phase 5: Cloud Workspace & Task-Reporting Tools ──────────────────────
+
+  server.tool('list_workspaces',
+    'List REPOSOUL workspaces owned by the authenticated user.',
+    { repository: z.string().optional() },
+    (args: any) => wrap('list_workspaces', () => handlers.listWorkspaces(ctx, args))(),
+  );
+
+  server.tool('get_workspace_status',
+    'Get workspace metadata and recent task activity for an owned workspace.',
+    { workspace_id: z.string().min(1) },
+    (args: any) => wrap('get_workspace_status', () => handlers.getWorkspaceStatus(ctx, args))(),
+  );
+
+  server.tool('report_task_started',
+    'Report that an agent task has started on a workspace.',
+    {
+      workspace_id: z.string().min(1),
+      task_title:   z.string().min(1),
+      task_id:      z.string().optional(),
+    },
+    (args: any) => wrap('report_task_started', () => handlers.reportTaskStarted(ctx, args))(),
+  );
+
+  server.tool('report_task_progress',
+    'Stream a progress update for a running workspace task.',
+    {
+      workspace_id: z.string().min(1),
+      message:      z.string().min(1),
+      task_id:      z.string().optional(),
+    },
+    (args: any) => wrap('report_task_progress', () => handlers.reportTaskProgress(ctx, args))(),
+  );
+
+  server.tool('report_task_completed',
+    'Report successful completion of a workspace task.',
+    {
+      workspace_id: z.string().min(1),
+      summary:      z.string().min(1),
+      task_id:      z.string().optional(),
+    },
+    (args: any) => wrap('report_task_completed', () => handlers.reportTaskCompleted(ctx, args))(),
+  );
+
+  server.tool('report_task_failed',
+    'Report failure of a workspace task with reason.',
+    {
+      workspace_id: z.string().min(1),
+      reason:       z.string().min(1),
+      task_id:      z.string().optional(),
+    },
+    (args: any) => wrap('report_task_failed', () => handlers.reportTaskFailed(ctx, args))(),
+  );
+
+  server.tool('report_validation_result',
+    'Record validation check results and publish to the workspace live feed.',
+    {
+      workspace_id: z.string().min(1),
+      repository:   z.string().optional(),
+      checks: z.array(z.object({
+        name:   z.string(),
+        pass:   z.boolean(),
+        detail: z.string().optional(),
+      })).optional(),
+    },
+    (args: any) => wrap('report_validation_result', () => handlers.reportValidationResult(ctx, args))(),
+  );
+
   return server;
 }
 
 // ─── Main request handler ─────────────────────────────────────────────────────
 
 export async function handleMcpRequest(request: Request, parsedBody?: unknown): Promise<Response> {
-  const ctx       = resolveContext(request);
+  const token = extractBearerToken(request);
+  if (!token) {
+    return unauthorizedResponse(request, 'Bearer access token required');
+  }
+
+  let verified;
+  try {
+    verified = await verifyAccessToken(token, request);
+  } catch (err) {
+    const msg = err instanceof TokenValidationError ? err.message : 'Invalid access token';
+    logWarn('mcp.auth_rejected', { reason: msg });
+    return unauthorizedResponse(request, msg, 'invalid_token');
+  }
+
+  // Enforce required OAuth scope for `tools/call`
+  const scopeFailure = checkBodyToolScopes(parsedBody, verified.scopes);
+  if (scopeFailure) {
+    logWarn('mcp.insufficient_scope', {
+      userId: verified.userId,
+      tool: scopeFailure.toolName,
+      requiredScope: scopeFailure.requiredScope,
+    });
+    writeAuditLog({
+      userId:        verified.userId,
+      toolName:      scopeFailure.toolName,
+      argumentsHash: 'scope-denied',
+      durationMs:    0,
+      resultSummary: `denied:insufficient_scope(${scopeFailure.requiredScope})`,
+      timestamp:     new Date().toISOString(),
+    }).catch(() => {});
+    return insufficientScopeResponse(
+      request,
+      scopeFailure.toolName,
+      scopeFailure.requiredScope,
+      scopeFailure.rpcId,
+    );
+  }
+
+  // Resolve per-user GitHub token from Supabase profiles (encrypted) / Clerk OAuth
+  const { profileId, githubToken } = await resolveUserGitHubToken(verified.userId);
+
+  // Update connection last_used_at asynchronously
+  touchMcpConnection(verified.connectionId).catch(() => {});
+
+  const ctx: CloudCallContext = {
+    userId:          verified.userId,
+    profileId,
+    githubToken,
+    isAuthenticated: true,
+    scopes:          verified.scopes,
+    connectionId:    verified.connectionId,
+  };
+
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,  // stateless — no session IDs
     enableJsonResponse:  true,
   });
   const mcpServer = buildMcpServer(ctx);
-  await mcpServer.connect(transport);
-  // Pass parsedBody so the transport doesn't try to re-read the already-consumed stream
-  const response = await transport.handleRequest(request, parsedBody !== undefined ? { parsedBody } : undefined);
-  await mcpServer.close();
-  return response;
+  try {
+    await mcpServer.connect(transport);
+    // Pass parsedBody so the transport doesn't try to re-read the already-consumed stream
+    const response = await transport.handleRequest(
+      request,
+      parsedBody !== undefined ? { parsedBody } : undefined,
+    );
+    return response;
+  } catch (err) {
+    reportServerError('mcp.transport_error', err, { userId: verified.userId }).catch(() => {});
+    throw err;
+  } finally {
+    await mcpServer.close().catch(() => {});
+  }
 }

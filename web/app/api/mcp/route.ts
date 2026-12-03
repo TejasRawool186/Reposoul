@@ -13,8 +13,7 @@
  *   "Body is unusable: Body has already been read" error).
  *
  * Authentication:
- *   Phase 2: GitHub token from Authorization: Bearer or x-github-token header.
- *   Phase 3: JWT from OAuth authorization server — validated in server-http.ts.
+ *   Phase 3: OAuth 2.1 Bearer JWT validated in server-http.ts (JWKS, iss, aud, exp, scope, revocation).
  */
 
 import { type NextRequest, NextResponse } from 'next/server';
@@ -26,9 +25,11 @@ export const maxDuration = 60;  // Vercel Pro: allow 60s for long-running tools
 const ALLOWED_ORIGINS = [
   'https://kiro.dev',
   'https://app.kiro.dev',
+  'https://reposoul.vercel.app',
   'vscode-webview://',
   'http://localhost:3000',
   'http://localhost:3001',
+  ...(process.env.NEXT_PUBLIC_APP_URL ? [process.env.NEXT_PUBLIC_APP_URL] : []),
 ];
 
 function corsHeaders(origin: string | null): HeadersInit {
@@ -38,8 +39,8 @@ function corsHeaders(origin: string | null): HeadersInit {
   return {
     'Access-Control-Allow-Origin':   allowed,
     'Access-Control-Allow-Methods':  'GET, POST, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers':  'Content-Type, Authorization, x-github-token, Mcp-Session-Id',
-    'Access-Control-Expose-Headers': 'Mcp-Session-Id',
+    'Access-Control-Allow-Headers':  'Content-Type, Authorization, x-github-token, Mcp-Session-Id, MCP-Protocol-Version',
+    'Access-Control-Expose-Headers': 'Mcp-Session-Id, WWW-Authenticate',
     'Access-Control-Max-Age':        '86400',
   };
 }

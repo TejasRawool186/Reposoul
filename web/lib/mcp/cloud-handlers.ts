@@ -7,13 +7,28 @@
 
 import crypto from 'crypto';
 import { getDistModule, buildGitHubAuth } from '@/lib/reposoul-server';
-import { checkRateLimit, toolCategory } from './rate-limiter';
+import { isSupabaseConfigured } from '@/lib/supabase';
+import {
+  getWorkspace,
+  listWorkspaces as listWorkspacesDb,
+  type WorkspaceRow,
+} from '@/lib/db/workspaces-db';
+import { listWorkspaceTasks, publishTaskEvent } from '@/lib/db/tasks-db';
+import {
+  checkRateLimit,
+  checkRateLimitAsync,
+  isRedisConfigured,
+  toolCategory,
+} from './rate-limiter';
+import { getRequiredScopeForTool, hasRequiredScope } from '@/lib/oauth/scopes';
 
 export interface CloudCallContext {
   userId:          string;
   profileId:       string | null;
   githubToken:     string;
   isAuthenticated: boolean;
+  scopes:          string[];
+  connectionId?:   string;
 }
 
 export interface AuditEntry {
@@ -42,13 +57,33 @@ export class CloudMcpHandlers {
     this.audit = audit ?? (async () => {});
   }
 
-  private enforceRateLimit(ctx: CloudCallContext, name: string): void {
-    const r = checkRateLimit(ctx.userId, toolCategory(name));
-    if (!r.allowed) {
-      throw new Error(
-        `Rate limit exceeded for ${name}. ` +
-        `Retry in ${Math.ceil(r.retryAfter / 1000)}s.`,
-      );
+  private enforceAuthorization(ctx: CloudCallContext, name: string, args: Record<string, unknown> = {}): void {
+    if (!hasRequiredScope(ctx.scopes, name)) {
+      const required = getRequiredScopeForTool(name) ?? 'unknown';
+      this.audit({
+        userId: ctx.userId, toolName: name,
+        argumentsHash: hashArgs(args),
+        durationMs: 0,
+        resultSummary: `denied:insufficient_scope(${required})`,
+        timestamp: new Date().toISOString(),
+      }).catch(() => {});
+      throw new Error(`Insufficient scope: tool "${name}" requires scope "${required}".`);
+    }
+    if (!isRedisConfigured()) {
+      const r = checkRateLimit(ctx.userId, toolCategory(name));
+      if (!r.allowed) {
+        this.audit({
+          userId: ctx.userId, toolName: name,
+          argumentsHash: hashArgs(args),
+          durationMs: 0,
+          resultSummary: 'denied:rate_limit',
+          timestamp: new Date().toISOString(),
+        }).catch(() => {});
+        throw new Error(
+          `Rate limit exceeded for ${name}. ` +
+          `Retry in ${Math.ceil(r.retryAfter / 1000)}s.`,
+        );
+      }
     }
   }
 
@@ -60,19 +95,46 @@ export class CloudMcpHandlers {
     summarise: (r: T) => string,
   ): Promise<T> {
     const t0 = Date.now();
-    const result = await fn();
-    this.audit({
-      userId: ctx.userId, toolName: name,
-      argumentsHash: hashArgs(args),
-      durationMs: Date.now() - t0,
-      resultSummary: summarise(result),
-      timestamp: new Date().toISOString(),
-    }).catch(() => {});
-    return result;
+    if (isRedisConfigured()) {
+      const r = await checkRateLimitAsync(ctx.userId, toolCategory(name));
+      if (!r.allowed) {
+        this.audit({
+          userId: ctx.userId, toolName: name,
+          argumentsHash: hashArgs(args),
+          durationMs: Date.now() - t0,
+          resultSummary: 'denied:rate_limit',
+          timestamp: new Date().toISOString(),
+        }).catch(() => {});
+        throw new Error(
+          `Rate limit exceeded for ${name}. ` +
+          `Retry in ${Math.ceil(r.retryAfter / 1000)}s.`,
+        );
+      }
+    }
+    try {
+      const result = await fn();
+      this.audit({
+        userId: ctx.userId, toolName: name,
+        argumentsHash: hashArgs(args),
+        durationMs: Date.now() - t0,
+        resultSummary: summarise(result),
+        timestamp: new Date().toISOString(),
+      }).catch(() => {});
+      return result;
+    } catch (err: any) {
+      this.audit({
+        userId: ctx.userId, toolName: name,
+        argumentsHash: hashArgs(args),
+        durationMs: Date.now() - t0,
+        resultSummary: `error:${String(err?.message ?? 'failed').slice(0, 120)}`,
+        timestamp: new Date().toISOString(),
+      }).catch(() => {});
+      throw err;
+    }
   }
 
   async searchRepositories(ctx: CloudCallContext, args: Record<string, unknown>) {
-    this.enforceRateLimit(ctx, 'search_repositories');
+    this.enforceAuthorization(ctx, 'search_repositories');
     return this.timed(ctx, 'search_repositories', args, async () => {
       const { GitHubService } = getDistModule('./services/github');
       const github = new GitHubService(buildGitHubAuth(ctx.githubToken));
@@ -95,7 +157,7 @@ export class CloudMcpHandlers {
 
   async searchRepositoriesSemantic(ctx: CloudCallContext, args: Record<string, unknown>) {
     if (!args.query) throw new Error('query is required');
-    this.enforceRateLimit(ctx, 'search_repositories_semantic');
+    this.enforceAuthorization(ctx, 'search_repositories_semantic');
     return this.timed(ctx, 'search_repositories_semantic', args, async () => {
       const { GitHubService }            = getDistModule('./services/github');
       const { RepositoryAnalyzer }       = getDistModule('./services/analyzer');
@@ -114,7 +176,7 @@ export class CloudMcpHandlers {
 
   async analyzeRepository(ctx: CloudCallContext, args: Record<string, unknown>) {
     if (!String(args.repository ?? '').includes('/')) throw new Error('repository must be owner/name');
-    this.enforceRateLimit(ctx, 'analyze_repository');
+    this.enforceAuthorization(ctx, 'analyze_repository');
     return this.timed(ctx, 'analyze_repository', args, async () => {
       const { ReposoulHunter } = getDistModule('./reposoul');
       const hunter = new ReposoulHunter(buildGitHubAuth(ctx.githubToken));
@@ -126,7 +188,7 @@ export class CloudMcpHandlers {
 
   async getRepositoryHealth(ctx: CloudCallContext, args: Record<string, unknown>) {
     if (!String(args.repository ?? '').includes('/')) throw new Error('repository must be owner/name');
-    this.enforceRateLimit(ctx, 'analyze_repository');
+    this.enforceAuthorization(ctx, 'get_repository_health');
     return this.timed(ctx, 'get_repository_health', args, async () => {
       const { ReposoulHunter } = getDistModule('./reposoul');
       const hunter   = new ReposoulHunter(buildGitHubAuth(ctx.githubToken));
@@ -145,7 +207,7 @@ export class CloudMcpHandlers {
 
   async generateBlueprint(ctx: CloudCallContext, args: Record<string, unknown>) {
     if (!String(args.repository ?? '').includes('/')) throw new Error('repository must be owner/name');
-    this.enforceRateLimit(ctx, 'generate_blueprint');
+    this.enforceAuthorization(ctx, 'generate_blueprint');
     return this.timed(ctx, 'generate_blueprint', args, async () => {
       const { ReposoulHunter }   = getDistModule('./reposoul');
       const hunter    = new ReposoulHunter(buildGitHubAuth(ctx.githubToken));
@@ -164,7 +226,7 @@ export class CloudMcpHandlers {
 
   async getRevivalRecommendations(ctx: CloudCallContext, args: Record<string, unknown>) {
     if (!String(args.repository ?? '').includes('/')) throw new Error('repository must be owner/name');
-    this.enforceRateLimit(ctx, 'generate_blueprint');
+    this.enforceAuthorization(ctx, 'get_revival_recommendations');
     return this.timed(ctx, 'get_revival_recommendations', args, async () => {
       const { ReposoulHunter } = getDistModule('./reposoul');
       const hunter    = new ReposoulHunter(buildGitHubAuth(ctx.githubToken));
@@ -183,7 +245,7 @@ export class CloudMcpHandlers {
 
   async analyzeForks(ctx: CloudCallContext, args: Record<string, unknown>) {
     if (!String(args.repository ?? '').includes('/')) throw new Error('repository must be owner/name');
-    this.enforceRateLimit(ctx, 'analyze_repository');
+    this.enforceAuthorization(ctx, 'analyze_forks');
     return this.timed(ctx, 'analyze_forks', args, async () => {
       const { GitHubService } = getDistModule('./services/github');
       const { ForkAnalyzer }  = getDistModule('./services/fork-analyzer');
@@ -195,21 +257,240 @@ export class CloudMcpHandlers {
     }, (r: any) => `total=${r.totalForks} active=${r.activeForks}`);
   }
 
+  private resolveOwnerProfileId(ctx: CloudCallContext): string {
+    if (isSupabaseConfigured()) {
+      if (!ctx.profileId) {
+        throw new Error('User profile not found. Sign in to REPOSOUL dashboard to initialize your profile.');
+      }
+      return ctx.profileId;
+    }
+    return ctx.profileId ?? 'local';
+  }
+
+  private async requireOwnedWorkspace(
+    ctx: CloudCallContext,
+    workspaceId: string,
+  ): Promise<{ profileId: string; workspace: WorkspaceRow }> {
+    const id = String(workspaceId ?? '').trim();
+    if (!id) throw new Error('workspace_id is required');
+    const profileId = this.resolveOwnerProfileId(ctx);
+    const workspace = await getWorkspace(profileId, id);
+    if (!workspace) {
+      throw new Error(`Workspace not found or access denied: ${id}`);
+    }
+    return { profileId, workspace };
+  }
+
   async getRateLimit(ctx: CloudCallContext) {
-    const { GitHubService } = getDistModule('./services/github');
-    const github = new GitHubService(buildGitHubAuth(ctx.githubToken));
-    const data   = await github.getRateLimit();
-    return {
-      github: {
-        limit: data.rate.limit, remaining: data.rate.remaining,
-        reset: new Date(data.rate.reset * 1000).toISOString(),
-        used:  data.rate.limit - data.rate.remaining,
-      },
-      reposoul: {
-        search:    checkRateLimit(ctx.userId, 'search'),
-        analysis:  checkRateLimit(ctx.userId, 'analysis'),
-        blueprint: checkRateLimit(ctx.userId, 'blueprint'),
-      },
-    };
+    this.enforceAuthorization(ctx, 'get_rate_limit', {});
+    return this.timed(ctx, 'get_rate_limit', {}, async () => {
+      const { GitHubService } = getDistModule('./services/github');
+      const github = new GitHubService(buildGitHubAuth(ctx.githubToken));
+      const data   = await github.getRateLimit();
+      return {
+        github: {
+          limit: data.rate.limit, remaining: data.rate.remaining,
+          reset: new Date(data.rate.reset * 1000).toISOString(),
+          used:  data.rate.limit - data.rate.remaining,
+        },
+        reposoul: {
+          search:    checkRateLimit(ctx.userId, 'search'),
+          analysis:  checkRateLimit(ctx.userId, 'analysis'),
+          blueprint: checkRateLimit(ctx.userId, 'blueprint'),
+        },
+      };
+    }, (r: any) => `githubRemaining=${r.github?.remaining ?? 0}`);
+  }
+
+  // ─── Phase 5: Cloud Workspace & Task-Reporting Tools ────────────────────────
+
+  async listWorkspaces(ctx: CloudCallContext, args: Record<string, unknown>) {
+    this.enforceAuthorization(ctx, 'list_workspaces');
+    return this.timed(ctx, 'list_workspaces', args, async () => {
+      const profileId  = this.resolveOwnerProfileId(ctx);
+      const repository = typeof args.repository === 'string' && args.repository.trim()
+        ? args.repository.trim()
+        : undefined;
+      const rows = await listWorkspacesDb(profileId, repository);
+      return {
+        total:      rows.length,
+        workspaces: rows,
+      };
+    }, (r: any) => `workspaces=${r.total}`);
+  }
+
+  async getWorkspaceStatus(ctx: CloudCallContext, args: Record<string, unknown>) {
+    this.enforceAuthorization(ctx, 'get_workspace_status');
+    return this.timed(ctx, 'get_workspace_status', args, async () => {
+      const { profileId, workspace } = await this.requireOwnedWorkspace(
+        ctx,
+        String(args.workspace_id ?? ''),
+      );
+      const recentTasks = await listWorkspaceTasks(profileId, workspace.id, 20);
+      return {
+        workspace,
+        recentTasks,
+        note: 'Git diff/chokidar file status requires the optional Local Agent (Phase 6).',
+      };
+    }, (r: any) => `ws=${r.workspace?.id} tasks=${r.recentTasks?.length ?? 0}`);
+  }
+
+  async reportTaskStarted(ctx: CloudCallContext, args: Record<string, unknown>) {
+    this.enforceAuthorization(ctx, 'report_task_started');
+    return this.timed(ctx, 'report_task_started', args, async () => {
+      const taskTitle = String(args.task_title ?? '').trim();
+      if (!taskTitle) throw new Error('task_title is required');
+      const taskKey = typeof args.task_id === 'string' ? args.task_id : undefined;
+
+      const { profileId, workspace } = await this.requireOwnedWorkspace(
+        ctx,
+        String(args.workspace_id ?? ''),
+      );
+      const event = await publishTaskEvent({
+        profileId,
+        workspaceId: workspace.id,
+        type:        'task_started',
+        detail:      taskTitle,
+        taskKey,
+      });
+      return { published: true, event };
+    }, (r: any) => `task_started ws=${r.event?.workspaceId}`);
+  }
+
+  async reportTaskProgress(ctx: CloudCallContext, args: Record<string, unknown>) {
+    this.enforceAuthorization(ctx, 'report_task_progress');
+    return this.timed(ctx, 'report_task_progress', args, async () => {
+      const message = String(args.message ?? '').trim();
+      if (!message) throw new Error('message is required');
+      const taskKey = typeof args.task_id === 'string' ? args.task_id : undefined;
+
+      const { profileId, workspace } = await this.requireOwnedWorkspace(
+        ctx,
+        String(args.workspace_id ?? ''),
+      );
+      const event = await publishTaskEvent({
+        profileId,
+        workspaceId: workspace.id,
+        type:        'task_progress',
+        detail:      message,
+        taskKey,
+      });
+      return { published: true, event };
+    }, (r: any) => `task_progress ws=${r.event?.workspaceId}`);
+  }
+
+  async reportTaskCompleted(ctx: CloudCallContext, args: Record<string, unknown>) {
+    this.enforceAuthorization(ctx, 'report_task_completed');
+    return this.timed(ctx, 'report_task_completed', args, async () => {
+      const summary = String(args.summary ?? '').trim();
+      if (!summary) throw new Error('summary is required');
+      const taskKey = typeof args.task_id === 'string' ? args.task_id : undefined;
+
+      const { profileId, workspace } = await this.requireOwnedWorkspace(
+        ctx,
+        String(args.workspace_id ?? ''),
+      );
+      const event = await publishTaskEvent({
+        profileId,
+        workspaceId: workspace.id,
+        type:        'task_completed',
+        detail:      summary,
+        taskKey,
+      });
+      return { published: true, event };
+    }, (r: any) => `task_completed ws=${r.event?.workspaceId}`);
+  }
+
+  async reportTaskFailed(ctx: CloudCallContext, args: Record<string, unknown>) {
+    this.enforceAuthorization(ctx, 'report_task_failed');
+    return this.timed(ctx, 'report_task_failed', args, async () => {
+      const reason = String(args.reason ?? '').trim();
+      if (!reason) throw new Error('reason is required');
+      const taskKey = typeof args.task_id === 'string' ? args.task_id : undefined;
+
+      const { profileId, workspace } = await this.requireOwnedWorkspace(
+        ctx,
+        String(args.workspace_id ?? ''),
+      );
+      const event = await publishTaskEvent({
+        profileId,
+        workspaceId: workspace.id,
+        type:        'task_failed',
+        detail:      reason,
+        taskKey,
+      });
+      return { published: true, event };
+    }, (r: any) => `task_failed ws=${r.event?.workspaceId}`);
+  }
+
+  async reportValidationResult(ctx: CloudCallContext, args: Record<string, unknown>) {
+    this.enforceAuthorization(ctx, 'report_validation_result');
+    return this.timed(ctx, 'report_validation_result', args, async () => {
+      const { profileId, workspace } = await this.requireOwnedWorkspace(
+        ctx,
+        String(args.workspace_id ?? ''),
+      );
+
+      let checks: Array<{ name: string; pass: boolean; detail?: string }>;
+      if (Array.isArray(args.checks) && args.checks.length > 0) {
+        checks = args.checks as typeof checks;
+      } else {
+        const repoName = typeof args.repository === 'string' && args.repository.includes('/')
+          ? args.repository
+          : workspace.repository;
+        const { ReposoulHunter } = getDistModule('./reposoul');
+        const hunter   = new ReposoulHunter(buildGitHubAuth(ctx.githubToken));
+        const analysis = await hunter.analyzeRepository(repoName);
+        checks = [
+          {
+            name:   'Has a license',
+            pass:   !!analysis.repository.license,
+            detail: analysis.repository.license?.name ?? 'No license found',
+          },
+          {
+            name:   'Revival potential above 30%',
+            pass:   analysis.revivalPotential >= 30,
+            detail: `Revival potential: ${analysis.revivalPotential}%`,
+          },
+          {
+            name:   'At least 10 stars',
+            pass:   analysis.repository.stargazers_count >= 10,
+            detail: `Stars: ${analysis.repository.stargazers_count}`,
+          },
+          {
+            name:   'Repository is not disabled',
+            pass:   !analysis.repository.disabled,
+            detail: analysis.repository.disabled ? 'Repository is disabled' : 'Repository is accessible',
+          },
+          {
+            name:   'Has a description',
+            pass:   !!analysis.repository.description,
+            detail: analysis.repository.description ?? 'No description',
+          },
+        ];
+      }
+
+      const passed    = checks.filter((c) => c.pass).length;
+      const score     = Math.round((passed / checks.length) * 100);
+      const allPassed = passed === checks.length;
+
+      const event = await publishTaskEvent({
+        profileId,
+        workspaceId: workspace.id,
+        type:        allPassed ? 'validation_completed' : 'validation_failed',
+        detail:      `${passed}/${checks.length} checks passed (score: ${score})`,
+        metadata:    { score, passed, failed: checks.length - passed, allPassed, checks },
+      });
+
+      return {
+        published: true,
+        score,
+        passed,
+        failed:    checks.length - passed,
+        allPassed,
+        checks,
+        event,
+      };
+    }, (r: any) => `validation score=${r.score} passed=${r.passed}`);
   }
 }

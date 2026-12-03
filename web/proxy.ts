@@ -20,7 +20,10 @@ const PUBLIC_PREFIXES = [
   '/setup/',
   '/sign-in/',
   '/sign-up/',
-  '/api/mcp',      // Remote MCP — auth handled internally (Phase 3 adds JWT validation)
+  '/.well-known/', // OAuth 2.1 Protected Resource + Authorization Server Metadata + JWKS
+  '/api/oauth/',   // OAuth 2.1 DCR, token, revoke (authorize checks auth() internally)
+  '/api/agent/',   // Local Agent API — device token or Clerk auth() enforced per route
+  '/api/mcp',      // Remote MCP — OAuth 2.1 Bearer JWT validated in server-http.ts
   '/api/search',
   '/api/setup/',
   '/_next/',
