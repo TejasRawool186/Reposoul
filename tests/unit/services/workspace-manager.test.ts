@@ -297,6 +297,21 @@ describe('WorkspaceManager', () => {
       expect(result.success).toBe(false);
       expect(result.error).toContain('auth failed');
     });
+
+    it('disables git hooks during clone (core.hooksPath=/dev/null)', async () => {
+      mockClone.mockImplementation(async (_url: string, dir: string) => {
+        fs.mkdirSync(dir, { recursive: true });
+      });
+
+      const manager = new WorkspaceManager();
+      await manager.cloneOnly('owner/repo', tempDir);
+
+      expect(mockClone).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(String),
+        expect.arrayContaining(['-c', 'core.hooksPath=/dev/null']),
+      );
+    });
   });
 
   // ─── readInfo ───────────────────────────────────────────────────────────────

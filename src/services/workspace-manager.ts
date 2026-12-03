@@ -224,7 +224,9 @@ export class WorkspaceManager {
     const cloneUrl = `https://github.com/${repository}.git`;
 
     // Build git clone options as an array — no shell interpolation
-    const cloneOptions: string[] = ['--no-tags'];
+    // Disable git hooks during clone (`core.hooksPath=/dev/null`) to prevent
+    // malicious repository hooks from executing on the developer's machine.
+    const cloneOptions: string[] = ['--no-tags', '-c', 'core.hooksPath=/dev/null'];
     if (this.cloneDepth > 0) {
       cloneOptions.push(`--depth=${this.cloneDepth}`);
     }

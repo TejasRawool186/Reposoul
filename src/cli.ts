@@ -1620,4 +1620,64 @@ program
     }
   });
 
+// Local Agent command (Phase 6 — optional local companion)
+const agentCmd = program
+  .command('agent')
+  .description('Run or manage the optional REPOSOUL Local Agent (git, file watch, Kiro launcher)');
+
+agentCmd
+  .command('start')
+  .description('Start the Local Agent (pairs automatically if not paired)')
+  .option('--server <url>', 'REPOSOUL web dashboard URL (default: http://localhost:3000)')
+  .option('--name <deviceName>', 'Device display name')
+  .option('--allowlist <dirs>', 'Comma-separated WORKSPACE_DIR_ALLOWLIST directories')
+  .action(async (opts) => {
+    const { runLocalAgent } = await import('./agent/main');
+    await runLocalAgent({
+      serverUrl:  opts.server,
+      deviceName: opts.name,
+      allowlist:  opts.allowlist,
+    });
+  });
+
+agentCmd
+  .command('status')
+  .description('Show Local Agent pairing & capability status')
+  .action(async () => {
+    const { DeviceAuthStore } = await import('./agent/device-auth');
+    const { detectAgentCapabilities } = await import('./agent/pairing');
+    const { getAllowedWorkspaceRoots } = await import('./agent/path-guard');
+    const store = new DeviceAuthStore();
+    const cred  = await store.load();
+    const caps  = await detectAgentCapabilities();
+    console.log(JSON.stringify({
+      paired:       !!cred,
+      agentId:      cred?.agentId ?? null,
+      deviceName:   cred?.deviceName ?? null,
+      serverUrl:    cred?.serverUrl ?? null,
+      expiresAt:    cred?.expiresAt ?? null,
+      capabilities: caps,
+      allowedRoots: getAllowedWorkspaceRoots(),
+    }, null, 2));
+  });
+
+agentCmd
+  .command('unpair')
+  .description('Clear stored Local Agent credential from OS keychain')
+  .action(async () => {
+    const { DeviceAuthStore } = await import('./agent/device-auth');
+    await new DeviceAuthStore().clear();
+    console.log('Local Agent credential removed from OS keychain.');
+  });
+
+agentCmd
+  .command('mcp')
+  .description('Run the optional LOCAL_ONLY stdio MCP server')
+  .option('--allowlist <dirs>', 'Comma-separated WORKSPACE_DIR_ALLOWLIST directories')
+  .action(async (opts) => {
+    const { startLocalAgentMcpStdio } = await import('./agent/mcp-local');
+    const { getAllowedWorkspaceRoots } = await import('./agent/path-guard');
+    startLocalAgentMcpStdio(getAllowedWorkspaceRoots(opts.allowlist));
+  });
+
 program.parse();
