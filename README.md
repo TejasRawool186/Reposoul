@@ -52,9 +52,9 @@ See [System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) for full det
 | Layer | Technology |
 |---|---|
 | Core CLI & Services | TypeScript 5.9 (strict CommonJS), Node.js 18+ / 20 LTS, Commander 14, Axios, `simple-git`, `chokidar`, `groq-sdk` |
-| Web Dashboard (`web/`) | Next.js 16.4.6 (App Router), React 19, TypeScript, Tailwind CSS v3, Clerk (`@clerk/nextjs`) |
+| Web Dashboard (`web/`) | Next.js 16.4.6 (App Router), React 19, TypeScript, Tailwind CSS v3, Clerk (`@clerk/nextjs`), Supabase (`@supabase/supabase-js`) |
 | Motion & Atmosphere | `framer-motion`, `lenis`, `halloween.js`, `lucide-react` |
-| Testing & Quality | Vitest 3 (`489` unit tests), ESLint 9, Prettier 3 |
+| Testing & Quality | Vitest 3 (`530` unit tests), live E2E (`npm run verify:prod`), ESLint 9, Prettier 3 |
 
 ---
 
@@ -111,7 +111,9 @@ See [Local Agent Deployment](docs/deployment/LOCAL_AGENT_DEPLOYMENT.md) and [CLI
 
 ## Kiro IDE & MCP Configuration
 
-REPOSOUL ships `.kiro/settings/mcp.json` exposing 12 MCP tools over stdio JSON-RPC (`dist/mcp/server.js`). Build root `dist/` first (`npm run build`) and ensure `GITHUB_TOKEN` is available in your environment. Full guide: [Kiro Setup](docs/setup/KIRO_SETUP.md).
+REPOSOUL supports two MCP modes:
+- **Remote Cloud MCP (Recommended — OAuth 2.1):** Connect Kiro IDE directly to `/api/mcp` (`15` cloud tools) via one-click install at `/settings/integrations/kiro` (`kiro:` protocol deep-link + OAuth 2.1 PKCE + DCR).
+- **Local Stdio MCP & Optional Local Agent:** Pair your workstation via `npx reposoul agent start --server https://reposoul.vercel.app` (or run `dist/mcp/server.js` over stdio for local `LOCAL_ONLY` tools). Full guide: [Kiro Setup](docs/setup/KIRO_SETUP.md).
 
 ---
 
@@ -122,7 +124,8 @@ REPOSOUL ships `.kiro/settings/mcp.json` exposing 12 MCP tools over stdio JSON-R
 npm run typecheck      # tsc --noEmit
 npm run lint           # eslint src tests --ext .ts
 npm run build          # compile src/ -> dist/
-npm test               # run all 22 Vitest suites (489 tests)
+npm test               # run all 28 Vitest suites (530 tests)
+npm run verify:prod    # cross-user isolation + OAuth/MCP E2E + 50-request load test
 npm run test:coverage  # V8 coverage report
 
 # Web dashboard (`cd web`)
@@ -135,17 +138,17 @@ npm run dev            # local Next.js dev server on :3000
 
 ## Vercel Deployment
 
-The web dashboard (`web/`) can be deployed to Vercel with **Root Directory set to `web`** using the included [`web/vercel.json`](web/vercel.json). Cloud discovery, investigation, blueprint generation, and remote validation work on Vercel; local workspace cloning, live file watching, Kiro launching, and local subprocess validation require running the Local REPOSOUL Agent on your machine. See [Vercel Deployment Guide](docs/deployment/VERCEL_DEPLOYMENT.md) and [Production Readiness Checklist](docs/PRODUCTION_READINESS_CHECKLIST.md).
+The web dashboard (`web/`) is configured for Vercel at **`https://reposoul.vercel.app/`** with **Root Directory set to `web`** using [`web/vercel.json`](web/vercel.json). Cloud discovery, investigation, blueprint generation, OAuth 2.1, Supabase Realtime tasks, and the 15-tool Remote MCP Server run natively on Vercel; local workspace cloning, live `chokidar` file watching, Kiro launching, and approved validation run on your workstation via the optional Local Agent (`reposoul agent`). See [Vercel Deployment Guide](docs/deployment/VERCEL_DEPLOYMENT.md), [Production Readiness Checklist](docs/PRODUCTION_READINESS_CHECKLIST.md), [Incident Response](docs/deployment/INCIDENT_RESPONSE.md), and [Rollback Procedure](docs/deployment/ROLLBACK_PROCEDURE.md).
 
 ---
 
 ## Security & Privacy
 
-- Credentials (`GITHUB_TOKEN`, `GROQ_API_KEY`, `CLERK_SECRET_KEY`) are never exposed via `NEXT_PUBLIC_*` variables or committed to Git.
-- Browser-entered GitHub tokens remain in `sessionStorage`; Groq keys remain in `localStorage` and are forwarded per AI search request without server-side persistence.
-- Cloned repositories are treated as untrusted: no lifecycle scripts are auto-executed, subprocesses use `execFile` with argument arrays and timeouts, and paths are validated.
+- Credentials (`GITHUB_TOKEN`, `GROQ_API_KEY`, `CLERK_SECRET_KEY`, `SUPABASE_SECRET_KEY`, `OAUTH_SIGNING_PRIVATE_KEY`, `OAUTH_TOKEN_ENCRYPTION_KEY`) are strictly server-side and never exposed via `NEXT_PUBLIC_*` or committed to Git.
+- User sessions use Clerk (`httpOnly` cookies); MCP tokens use RS256 OAuth 2.1 JWTs with 1-hour expiry, PKCE S256, per-tool scopes, and instant revocation; GitHub OAuth tokens are AES-256-GCM encrypted in Supabase `profiles`.
+- Dependency & language analyzers enforce an HTTPS SSRF outbound allowlist (`src/utils/outbound-guard.ts`), git clones disable hooks (`core.hooksPath=/dev/null`), validation subprocesses require explicit approval (`requireApproval: true`), and Local Agent filesystem access is confined by canonical `WORKSPACE_DIR_ALLOWLIST`.
 
-See [Security Overview](docs/security/SECURITY_OVERVIEW.md) and [Credential Handling](docs/security/CREDENTIAL_HANDLING.md).
+See [Security Overview](docs/security/SECURITY_OVERVIEW.md), [Credential Handling](docs/security/CREDENTIAL_HANDLING.md), and [Security Threat Model](docs/architecture/SECURITY_THREAT_MODEL.md).
 
 ---
 

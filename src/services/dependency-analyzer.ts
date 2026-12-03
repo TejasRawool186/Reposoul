@@ -1,6 +1,11 @@
 import { GitHubService } from './github';
 import { MultiLanguageAnalyzer, MultiLanguageAnalysis } from './multi-language-analyzer';
 import axios from 'axios';
+import {
+  assertAllowedOutboundUrl,
+  assertSafeGitHubOwnerRepo,
+  assertSafeNpmPackage,
+} from '../utils/outbound-guard';
 
 export interface DependencyInfo {
   name: string;
@@ -105,11 +110,16 @@ export class DependencyAnalyzer {
       { name: 'pom.xml', type: 'pom.xml' as const }
     ];
 
+    const safeRepo = assertSafeGitHubOwnerRepo(owner, repo);
     for (const file of dependencyFiles) {
       try {
+        const url = assertAllowedOutboundUrl(
+          `https://api.github.com/repos/${safeRepo.owner}/${safeRepo.repo}/contents/${file.name}`,
+        );
         const response = await axios.get(
-          `https://api.github.com/repos/${owner}/${repo}/contents/${file.name}`,
+          url,
           {
+            maxRedirects: 0,
             headers: {
               'Accept': 'application/vnd.github.v3+json',
               'User-Agent': 'REPOSOUL/1.0.0'
@@ -254,8 +264,11 @@ export class DependencyAnalyzer {
    */
   private async getNpmPackageInfo(packageName: string): Promise<any> {
     try {
-      const response = await axios.get(`${this.npmRegistryUrl}/${packageName}`, {
-        timeout: 5000
+      const safePkg = assertSafeNpmPackage(packageName);
+      const url     = assertAllowedOutboundUrl(`${this.npmRegistryUrl}/${safePkg}`);
+      const response = await axios.get(url, {
+        timeout: 5000,
+        maxRedirects: 0,
       });
       return response.data;
     } catch (error) {
@@ -277,10 +290,15 @@ export class DependencyAnalyzer {
     const vulnerabilities: Vulnerability[] = [];
     
     try {
+      const safePkg = assertSafeNpmPackage(packageName);
+      const url     = assertAllowedOutboundUrl(
+        `https://api.github.com/advisories?ecosystem=npm&package=${safePkg}`,
+      );
       // Check GitHub Security Advisories (simplified)
       const response = await axios.get(
-        `https://api.github.com/advisories?ecosystem=npm&package=${packageName}`,
+        url,
         {
+          maxRedirects: 0,
           headers: {
             'Accept': 'application/vnd.github.v3+json',
             'User-Agent': 'REPOSOUL/1.0.0'

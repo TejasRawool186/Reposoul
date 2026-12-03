@@ -1,5 +1,6 @@
 import { DependencyInfo, Vulnerability, DependencyAnalysis } from '../../types';
 import axios from 'axios';
+import { assertAllowedOutboundUrl, assertSafeCrateName } from '../../utils/outbound-guard';
 
 export interface CrateInfo {
   name: string;
@@ -222,8 +223,11 @@ export class RustAnalyzer {
    */
   private async getCrateInfo(crateName: string): Promise<CrateInfo | null> {
     try {
-      const response = await axios.get(`${this.cratesIoUrl}/crates/${crateName}`, {
-        timeout: 5000
+      const safeCrate = assertSafeCrateName(crateName);
+      const url       = assertAllowedOutboundUrl(`${this.cratesIoUrl}/crates/${safeCrate}`);
+      const response = await axios.get(url, {
+        timeout: 5000,
+        maxRedirects: 0,
       });
       
       if (response.data.crate) {
@@ -254,9 +258,14 @@ export class RustAnalyzer {
     const vulnerabilities: Vulnerability[] = [];
     
     try {
+      const safeCrate = assertSafeCrateName(crateName);
+      const url       = assertAllowedOutboundUrl(
+        `https://api.github.com/repos/RustSec/advisory-db/contents/crates/${safeCrate}`,
+      );
       // Check RustSec advisory database via GitHub API
-      const response = await axios.get(`https://api.github.com/repos/RustSec/advisory-db/contents/crates/${crateName}`, {
+      const response = await axios.get(url, {
         timeout: 5000,
+        maxRedirects: 0,
         headers: {
           'Accept': 'application/vnd.github.v3+json',
           'User-Agent': 'REPOSOUL-Rust-Analyzer/1.0.0'

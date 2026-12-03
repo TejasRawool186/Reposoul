@@ -12,6 +12,10 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { MCP_SERVER_INFO } from '@/lib/mcp-server-info';
+import { getIssuerUrl } from '@/lib/oauth/jwt';
+import { REMOTE_MCP_SCOPES } from '@/lib/oauth/scopes';
+import { isRedisConfigured } from '@/lib/mcp/rate-limiter';
+import { isSentryConfigured } from '@/lib/logger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,9 +30,16 @@ const REMOTE_TOOLS = [
   'get_revival_recommendations',
   'analyze_forks',
   'get_rate_limit',
+  'list_workspaces',
+  'get_workspace_status',
+  'report_task_started',
+  'report_task_progress',
+  'report_task_completed',
+  'report_task_failed',
+  'report_validation_result',
 ] as const;
 
-export async function GET(_req: NextRequest) {
+export async function GET(req: NextRequest) {
   // Check GitHub API reachability (use unauthenticated — just tests connectivity)
   let githubReachable = false;
   let githubRateLimit: { remaining: number; limit: number } | null = null;
@@ -71,9 +82,18 @@ export async function GET(_req: NextRequest) {
       groqConfigured,
       supabaseConfigured: !!(
         process.env.NEXT_PUBLIC_SUPABASE_URL &&
-        process.env.SUPABASE_SERVICE_ROLE_KEY
+        (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY)
       ),
-      oauthEnabled: false,  // Phase 3
+      redisConfigured:    isRedisConfigured(),
+      sentryConfigured:   isSentryConfigured(),
+      oauthEnabled:       true,
+    },
+    oauth: {
+      issuer:                    getIssuerUrl(req),
+      protectedResourceMetadata: `${getIssuerUrl(req)}/.well-known/oauth-protected-resource`,
+      authorizationServer:       `${getIssuerUrl(req)}/.well-known/oauth-authorization-server`,
+      jwksUri:                   `${getIssuerUrl(req)}/.well-known/jwks.json`,
+      scopesSupported:           [...REMOTE_MCP_SCOPES],
     },
     github: githubRateLimit,
     timestamp: new Date().toISOString(),

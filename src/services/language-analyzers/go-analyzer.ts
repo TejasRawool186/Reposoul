@@ -1,5 +1,6 @@
 import { DependencyInfo, Vulnerability, DependencyAnalysis } from '../../types';
 import axios from 'axios';
+import { assertAllowedOutboundUrl, assertSafeGoModule } from '../../utils/outbound-guard';
 
 export interface GoModuleInfo {
   module: string;
@@ -142,8 +143,11 @@ export class GoAnalyzer {
    */
   private async getGoModuleInfo(modulePath: string): Promise<GoModuleInfo | null> {
     try {
-      const response = await axios.get(`${this.goProxyUrl}/${modulePath}/@latest`, {
-        timeout: 5000
+      const safeMod = assertSafeGoModule(modulePath);
+      const url     = assertAllowedOutboundUrl(`${this.goProxyUrl}/${safeMod}/@latest`);
+      const response = await axios.get(url, {
+        timeout: 5000,
+        maxRedirects: 0,
       });
       return response.data;
     } catch (error) {
@@ -156,8 +160,11 @@ export class GoAnalyzer {
    */
   private async getLatestGoVersion(modulePath: string): Promise<string | null> {
     try {
-      const response = await axios.get(`${this.goProxyUrl}/${modulePath}/@latest`, {
-        timeout: 5000
+      const safeMod = assertSafeGoModule(modulePath);
+      const url     = assertAllowedOutboundUrl(`${this.goProxyUrl}/${safeMod}/@latest`);
+      const response = await axios.get(url, {
+        timeout: 5000,
+        maxRedirects: 0,
       });
       return response.data.Version;
     } catch (error) {
@@ -172,12 +179,13 @@ export class GoAnalyzer {
     const vulnerabilities: Vulnerability[] = [];
     
     try {
-      // In a real implementation, you'd use the Go vulnerability database
-      // For now, we'll use a placeholder that could be enhanced with govulncheck
-      
-      // This is a simplified check - would need proper Go vuln DB integration
-      const response = await axios.get(`https://api.github.com/repos/golang/vulndb/contents/data/osv/${modulePath.replace('/', '-')}.json`, {
+      const safeMod = assertSafeGoModule(modulePath);
+      const vulnUrl = assertAllowedOutboundUrl(
+        `https://api.github.com/repos/golang/vulndb/contents/data/osv/${safeMod.replace(/\//g, '-')}.json`,
+      );
+      const response = await axios.get(vulnUrl, {
         timeout: 5000,
+        maxRedirects: 0,
         headers: {
           'Accept': 'application/vnd.github.v3+json',
           'User-Agent': 'REPOSOUL-Go-Analyzer/1.0.0'

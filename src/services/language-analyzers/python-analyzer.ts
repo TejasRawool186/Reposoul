@@ -1,5 +1,6 @@
 import { DependencyInfo, Vulnerability, DependencyAnalysis } from '../../types';
 import axios from 'axios';
+import { assertAllowedOutboundUrl, assertSafePyPiPackage } from '../../utils/outbound-guard';
 
 export interface PythonPackageInfo {
   name: string;
@@ -229,8 +230,11 @@ export class PythonAnalyzer {
    */
   private async getPyPIPackageInfo(packageName: string): Promise<PyPIPackageData | null> {
     try {
-      const response = await axios.get(`${this.pypiUrl}/${packageName}/json`, {
-        timeout: 5000
+      const safePkg  = assertSafePyPiPackage(packageName);
+      const url      = assertAllowedOutboundUrl(`${this.pypiUrl}/${safePkg}/json`);
+      const response = await axios.get(url, {
+        timeout: 5000,
+        maxRedirects: 0,
       });
       return response.data;
     } catch (error) {
@@ -245,14 +249,17 @@ export class PythonAnalyzer {
     const vulnerabilities: Vulnerability[] = [];
     
     try {
-      const response = await axios.post(this.osvUrl, {
+      const safePkg = assertSafePyPiPackage(packageName);
+      const osvUrl  = assertAllowedOutboundUrl(this.osvUrl);
+      const response = await axios.post(osvUrl, {
         package: {
-          name: packageName,
+          name: safePkg,
           ecosystem: 'PyPI'
         },
         version
       }, {
-        timeout: 5000
+        timeout: 5000,
+        maxRedirects: 0,
       });
 
       if (response.data.vulns) {

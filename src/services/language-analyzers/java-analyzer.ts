@@ -1,5 +1,6 @@
 import { DependencyInfo, Vulnerability, DependencyAnalysis } from '../../types';
 import axios from 'axios';
+import { assertAllowedOutboundUrl, assertSafeMavenCoord } from '../../utils/outbound-guard';
 
 export interface MavenArtifact {
   groupId: string;
@@ -174,9 +175,14 @@ export class JavaAnalyzer {
    */
   private async getMavenArtifactInfo(groupId: string, artifactId: string): Promise<MavenMetadata | null> {
     try {
-      const metadataUrl = `${this.mavenMetadataUrl}/${groupId.replace(/\./g, '/')}/${artifactId}/maven-metadata.xml`;
+      const safeGroup    = assertSafeMavenCoord(groupId);
+      const safeArtifact = assertSafeMavenCoord(artifactId);
+      const metadataUrl  = assertAllowedOutboundUrl(
+        `${this.mavenMetadataUrl}/${safeGroup.replace(/\./g, '/')}/${safeArtifact}/maven-metadata.xml`,
+      );
       const response = await axios.get(metadataUrl, {
-        timeout: 5000
+        timeout: 5000,
+        maxRedirects: 0,
       });
       
       // Simple XML parsing for Maven metadata
@@ -218,9 +224,14 @@ export class JavaAnalyzer {
       // - GitHub Security Advisories
       // - OSS Index by Sonatype
       
-      // For now, we'll use a placeholder
-      const response = await axios.get(`https://api.github.com/advisories?ecosystem=maven&package=${groupId}:${artifactId}`, {
+      const safeGroup    = assertSafeMavenCoord(groupId);
+      const safeArtifact = assertSafeMavenCoord(artifactId);
+      const advUrl = assertAllowedOutboundUrl(
+        `https://api.github.com/advisories?ecosystem=maven&package=${encodeURIComponent(`${safeGroup}:${safeArtifact}`)}`,
+      );
+      const response = await axios.get(advUrl, {
         timeout: 5000,
+        maxRedirects: 0,
         headers: {
           'Accept': 'application/vnd.github.v3+json',
           'User-Agent': 'REPOSOUL-Java-Analyzer/1.0.0'

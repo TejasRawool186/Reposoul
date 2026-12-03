@@ -2,22 +2,14 @@
 
 ## Recommended Project Configuration
 
-Deploy the `web/` Next.js application to Vercel with **Root Directory set to `web`**.
+Deploy the `web/` Next.js application to Vercel with **Root Directory set to `web`** (live target: `https://reposoul.vercel.app/`).
 
 `web/vercel.json` is preconfigured for this layout:
 - **Framework Preset:** `Next.js`
 - **Root Directory:** `web`
 - **Install Command:** `cd .. && npm ci && cd web && npm ci`
 - **Build Command:** `cd .. && npm run build && cd web && npm run build`
-- **Function Timeouts:** `60s` maxDuration on `/api/ai-search`, `/api/analyze`, and `/api/blueprint`
-
-### Why both root and `web/` are built
-API routes in `web/app/api/**` load compiled REPOSOUL services from `../dist/` via `web/lib/reposoul-server.ts`. Building root first (`cd .. && npm run build`) generates `dist/`, and `web/next.config.mjs` sets:
-- `outputFileTracingRoot`: repository root (`..`)
-- `outputFileTracingIncludes`: `'/api/**': ['../dist/**/*', '../data/**/*']`
-- `serverExternalPackages`: `['axios', 'dotenv', 'simple-git', 'chokidar', 'groq-sdk']`
-
-This ensures Vercel's serverless tracer packages `../dist/**` and `../data/**` into API functions while keeping Node-only dependencies out of browser bundles.
+- **Function Timeouts:** `60s` `maxDuration` on `/api/ai-search`, `/api/analyze`, `/api/blueprint`, and `/api/mcp`; `30s` on `/api/agent/**`.
 
 ---
 
@@ -25,34 +17,41 @@ This ensures Vercel's serverless tracer packages `../dist/**` and `../data/**` i
 
 | Capability / Route | Status on Vercel | Notes |
 |---|---|---|
-| Landing (`/`), Discover (`/discover`), Setup (`/setup`), Settings (`/settings`), Crypt (`/dashboard`), Auth (`/sign-in`, `/sign-up`) | **Supported** | Static & SSR Next.js App Router pages |
-| `POST /api/search`, `POST /api/ai-search`, `GET /api/analyze`, `GET /api/blueprint`, `GET /api/validate` | **Supported** | Stateless Node.js serverless (`export const runtime = 'nodejs'`) calling GitHub REST + optional Groq API |
-| `GET/POST/DELETE /api/saved-repos`, `/api/search-history` | **Ephemeral without DB** | Currently writes JSON to `os.homedir()/.reposoul/`. Not durable across Vercel serverless instances; external DB (e.g. Postgres/KV) is required for multi-user cloud persistence |
-| `GET /api/setup/check` & all `/api/workspaces/**` routes | **Local Agent Required (`503`)** | Explicitly returns `503 LOCAL_AGENT_REQUIRED` when `VERCEL=1` because local filesystem clones, `chokidar`, `simple-git`, Kiro launching, and test/build subprocesses cannot run inside Vercel serverless |
+| Landing (`/`), Discover (`/discover`), Setup (`/setup`), Settings (`/settings/**`), Crypt (`/dashboard`), Auth (`/sign-in`, `/sign-up`), OAuth consent (`/oauth/authorize`) | **Supported** | Static & SSR Next.js App Router pages protected by Clerk |
+| `POST /api/search`, `/api/ai-search`, `/api/analyze`, `/api/blueprint`, `/api/validate` | **Supported** | Stateless Node.js serverless (`export const runtime = 'nodejs'`) calling GitHub REST + optional server-side `GROQ_API_KEY` |
+| Remote MCP HTTP Server (`POST /api/mcp`, `GET /api/mcp/health`) + OAuth 2.1 (`/.well-known/*`, `/api/oauth/*`) | **Supported** | 15 cloud MCP tools with RS256 JWKS validation, scope enforcement, Supabase `mcp_audit_logs`, and Upstash/in-memory rate limiting |
+| Multi-user persistence (`/api/saved-repos`, `/api/search-history`, `/api/workspaces`, `/api/mcp-connections`, `/api/agent/**`) | **Supported (with Supabase)** | Dual-mode adapters persist to Supabase PostgreSQL (`001`–`005` migrations) + Supabase Realtime broadcasts |
+| Local disk operations (`/api/setup/check`, server-side git clone, Kiro launch, validation subprocesses) | **Offloaded to Local Agent** | Returns `503 LOCAL_AGENT_REQUIRED` on Vercel (`VERCEL=1`); pair `npx reposoul agent start --server https://reposoul.vercel.app` via `/settings/devices` |
 
 ---
 
-## Required Vercel Environment Variables
+## Required Vercel Production Environment Variables
 
-Configure these in **Vercel Dashboard → Project Settings → Environment Variables**:
+Configure these in **Vercel Dashboard → Project Settings → Environment Variables** (for `Production`):
 
-1. `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (required for Clerk auth)
-2. `CLERK_SECRET_KEY` (required for Clerk auth — **Server-only**)
-3. `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in`
-4. `NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up`
-5. `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/dashboard`
-6. `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/dashboard`
-7. `NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL=/dashboard`
-8. `NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/dashboard`
-9. Optional fallbacks: `GITHUB_TOKEN`, `GROQ_API_KEY` (users can also supply per-session keys from the web UI).
+1. **Clerk (Production Keys):** `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (`pk_live_...`), `CLERK_SECRET_KEY` (`sk_live_...`), plus `/sign-in`, `/sign-up`, `/dashboard` redirect vars.
+2. **Supabase (Migrations `001`–`005` applied):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`.
+3. **OAuth 2.1 & Remote MCP:**
+   - `NEXT_PUBLIC_APP_URL=https://reposoul.vercel.app`
+   - `OAUTH_ISSUER_URL=https://reposoul.vercel.app`
+   - `MCP_SERVER_URL=https://reposoul.vercel.app/api/mcp`
+   - `MCP_RESOURCE_IDENTIFIER=https://reposoul.vercel.app/api/mcp`
+   - `OAUTH_SIGNING_PRIVATE_KEY` (generated RS256 JWK JSON or PKCS8 PEM)
+   - `OAUTH_TOKEN_ENCRYPTION_KEY` (32+ char CSPRNG secret)
+4. **AI & GitHub Server Fallbacks:** `GITHUB_TOKEN`, `GROQ_API_KEY`.
+5. **Distributed Rate Limit & Monitoring (Phase 7):** `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `SENTRY_DSN`.
 
-See [Environment Variables Reference](ENVIRONMENT_VARIABLES.md) for details.
+See [Environment Variables Reference](ENVIRONMENT_VARIABLES.md), [Incident Response](INCIDENT_RESPONSE.md), and [Rollback Procedure](ROLLBACK_PROCEDURE.md).
 
 ---
 
-## Remaining Cloud Deployment Prerequisites
+## Post-Deploy Smoke Checks (`https://reposoul.vercel.app`)
 
-1. **External persistent storage (optional/future):** To persist Saved Repositories, Search History, and Workspace metadata across Vercel deployments, replace local JSON file persistence (`~/.reposoul/*.json`) with an external database.
-2. **Paired Local Agent tunnel (future):** Hosted `/workspaces` cannot inspect a developer's local disk directly until a secure authenticated local-to-cloud bridge (mTLS / signed pairing token / WebSocket relay) is added. Meanwhile, run `cd web && npm run dev` locally for full workspace resurrection workflows.
-3. **Vercel CLI verification:** Run `npx vercel build` locally (when Vercel CLI is authenticated) before promoting preview builds to production.
-
+After promoting `main` to production on Vercel:
+```bash
+curl -fsS https://reposoul.vercel.app/api/mcp/health
+curl -fsS https://reposoul.vercel.app/.well-known/oauth-protected-resource
+curl -fsS https://reposoul.vercel.app/.well-known/oauth-authorization-server
+curl -fsS https://reposoul.vercel.app/.well-known/jwks.json
+```
+Confirm `health.toolCount === 15`, `health.capabilities.supabaseConfigured === true`, and `issuer` matches `https://reposoul.vercel.app`.
