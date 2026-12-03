@@ -91,6 +91,9 @@ export class BlueprintGenerator {
     if (abandonmentScore < 40) return 'monitor';
     if (revivalPotential >= 60 && abandonmentScore >= 60) return 'revive';
     if (revivalPotential >= 40 && communityEngagement >= 30) return 'fork';
+    if (!analysis.repository.archived && revivalPotential >= 40 && analysis.lastCommitAge <= 365) {
+      return 'revive';
+    }
     return 'archive';
   }
 
@@ -117,22 +120,29 @@ export class BlueprintGenerator {
     deps?: DependencyAnalysis
   ): EffortEstimate {
     const factors: string[] = [];
-    let baseMin = 5;
-    let baseMax = 15;
+    const isCompactRepo = analysis.repository.size > 0 && analysis.repository.size < 2500;
+    let baseMin = isCompactRepo ? 3 : 5;
+    let baseMax = isCompactRepo ? 8 : 15;
 
-    // Complexity multiplier
+    // Complexity multiplier (scaled reasonably for compact repos vs multi-package codebases)
     switch (analysis.technicalComplexity) {
       case 'low':
         baseMin *= 1; baseMax *= 1;
         factors.push('Low codebase complexity');
         break;
       case 'medium':
-        baseMin *= 1.5; baseMax *= 2;
+        baseMin *= isCompactRepo ? 1.25 : 1.5;
+        baseMax *= isCompactRepo ? 1.5 : 2;
         factors.push('Medium codebase complexity');
         break;
       case 'high':
-        baseMin *= 2.5; baseMax *= 4;
-        factors.push('High codebase complexity');
+        baseMin *= isCompactRepo ? 1.7 : 2.5;
+        baseMax *= isCompactRepo ? 2.2 : 4;
+        factors.push(
+          isCompactRepo
+            ? 'Compact codebase with elevated structural complexity'
+            : 'High codebase complexity'
+        );
         break;
     }
 
@@ -150,7 +160,8 @@ export class BlueprintGenerator {
 
     // Test coverage (inferred from health signals)
     if (analysis.abandonmentScore > 70) {
-      baseMin += 3; baseMax += 7;
+      baseMin += isCompactRepo ? 2 : 3;
+      baseMax += isCompactRepo ? 4 : 7;
       factors.push('Likely degraded test suite requires restoration');
     }
 
@@ -170,7 +181,7 @@ export class BlueprintGenerator {
       maxDays <= 30 ? 'medium' :
       maxDays <= 60 ? 'high' : 'very-high';
 
-    const teamSize = maxDays <= 15 ? 1 : maxDays <= 45 ? 2 : 3;
+    const teamSize = isCompactRepo && maxDays <= 25 ? 1 : maxDays <= 15 ? 1 : maxDays <= 45 ? 2 : 3;
 
     return { minDays, maxDays, teamSize, complexity, factors };
   }
@@ -297,6 +308,12 @@ export class BlueprintGenerator {
   ): ActionItem[] {
     const items: ActionItem[] = [];
     let id = 1;
+    const repoName = analysis.repository.name;
+    const lang = (analysis.repository.language ?? '').toLowerCase();
+    const isPython = lang === 'python';
+    const isJsTs = lang === 'typescript' || lang === 'javascript';
+    const isGo = lang === 'go';
+    const isRust = lang === 'rust';
 
     const item = (
       title: string,
@@ -318,22 +335,39 @@ export class BlueprintGenerator {
 
     // Immediate priorities
     if (deps && deps.criticalVulnerabilities > 0) {
+      const fixCmd = isPython ? 'pip-audit / uv pip install -U' : isRust ? 'cargo audit fix' : 'npm audit fix';
       items.push(item(
         'Fix critical security vulnerabilities',
-        `Upgrade or replace ${deps.vulnerableDependencies} packages with known vulnerabilities. Run 'npm audit fix' and review breaking changes.`,
+        `Upgrade or replace ${deps.vulnerableDependencies} packages with known vulnerabilities in ${repoName}. Run '${fixCmd}' and verify breaking changes.`,
         1, 'immediate', 'days', 'security'
       ));
     }
 
+    const ciDetail = isPython
+      ? `Add a GitHub Actions workflow for ${repoName} running pytest, ruff lint, and Python 3.11+ compatibility checks on every PR.`
+      : isJsTs
+        ? `Add a GitHub Actions workflow for ${repoName} running TypeScript checks, linter, and automated tests on every PR.`
+        : isGo
+          ? `Add a GitHub Actions workflow for ${repoName} running go test ./... and go vet on every PR.`
+          : isRust
+            ? `Add a GitHub Actions workflow for ${repoName} running cargo test and cargo clippy on every PR.`
+            : `Create GitHub Actions workflows for ${repoName} to run automated testing, linting, and dependency auditing on every PR.`;
+
     items.push(item(
-      'Set up CI/CD pipeline',
-      'Create GitHub Actions workflows for automated testing, linting, and dependency auditing on every pull request.',
+      `Set up ${analysis.repository.language ?? ''} CI/CD pipeline`.replace(/\s+/g, ' ').trim(),
+      ciDetail,
       1, 'immediate', 'hours', 'ci-cd'
     ));
 
+    const testDetail = isPython
+      ? `Add pytest unit and integration tests covering core ${repoName} handlers, edge cases, and error paths.`
+      : isJsTs
+        ? `Add Vitest or Jest unit and integration tests covering core ${repoName} modules and failure states.`
+        : `Establish unit and integration tests for ${repoName} core functionality. Target >60% line coverage as a baseline.`;
+
     items.push(item(
-      'Write a comprehensive test suite',
-      'Establish unit and integration tests for core functionality. Target >60% line coverage as a minimum.',
+      `Write automated test suite for ${repoName}`,
+      testDetail,
       1, 'immediate', 'days', 'testing'
     ));
 
@@ -341,54 +375,78 @@ export class BlueprintGenerator {
     if (deps && deps.outdatedDependencies > 0) {
       items.push(item(
         `Update ${deps.outdatedDependencies} outdated dependencies`,
-        'Incrementally upgrade outdated packages, testing after each batch. Prioritise packages with security advisories.',
+        `Incrementally upgrade outdated packages in ${repoName}, verifying functionality after each batch and prioritizing security advisories.`,
         2, 'short-term', 'days', 'dependency'
+      ));
+    } else if (isPython || isJsTs) {
+      items.push(item(
+        isPython ? 'Pin & refresh Python dependencies' : 'Audit & pin package.json dependencies',
+        isPython
+          ? `Verify requirements.txt / pyproject.toml pins in ${repoName}, upgrade key runtime libraries safely, and document virtualenv setup.`
+          : `Verify lockfile integrity in ${repoName}, remove unused packages, and align Node.js engine version.`,
+        2, 'short-term', 'hours', 'dependency'
       ));
     }
 
     items.push(item(
-      'Update README and documentation',
-      'Rewrite README with current installation instructions, API reference, and usage examples. Remove obsolete content.',
+      'Update README and setup documentation',
+      `Rewrite README.md for ${repoName} with verified prerequisites, environment configuration, and exact run commands.`,
       2, 'short-term', 'hours', 'documentation'
     ));
 
     items.push(item(
-      'Audit and update CONTRIBUTING.md',
-      'Define contribution workflow, code style requirements, commit message conventions, and issue triage process.',
-      2, 'short-term', 'hours', 'documentation'
+      'Harden error handling & input validation',
+      `Review entrypoints in ${repoName} for unhandled exceptions, invalid user inputs, timeouts, and clean user-facing error messages.`,
+      2, 'short-term', 'hours', 'refactor'
     ));
 
     // Medium-term
     if (analysis.technicalComplexity !== 'low') {
       items.push(item(
-        'Refactor high-complexity modules',
-        'Identify and incrementally refactor modules with high cyclomatic complexity. Add tests before each refactor.',
+        `Refactor core modules in ${repoName}`,
+        `Separate side effects from core logic in ${repoName} modules with high complexity, adding regression tests before each refactor.`,
         3, 'medium-term', 'weeks', 'refactor'
       ));
     }
 
-    items.push(item(
-      'Engage with open issue backlog',
-      `Triage all ${analysis.repository.open_issues_count} open issues. Close duplicates, add labels, and prioritise bugs.`,
-      3, 'medium-term', 'days', 'community'
-    ));
+    if (analysis.repository.open_issues_count > 0) {
+      items.push(item(
+        'Engage with open issue backlog',
+        `Triage all ${analysis.repository.open_issues_count} open issues in ${repoName}. Close duplicates, add labels, and prioritize bugs.`,
+        3, 'medium-term', 'days', 'community'
+      ));
+    } else {
+      items.push(item(
+        'Define smoke-test & health-check script',
+        `Provide a reproducible single-command verification script so contributors can confirm ${repoName} works locally after setup.`,
+        3, 'medium-term', 'hours', 'testing'
+      ));
+    }
 
     items.push(item(
       'Publish release notes and changelog',
-      'Document what has changed since the last active version. Use semantic versioning and tag the first revived release.',
+      `Document updates made to ${repoName} since the last commit, tag a semantic release, and verify upgrade instructions.`,
       3, 'medium-term', 'hours', 'documentation'
     ));
 
     // Long-term
-    items.push(item(
-      'Recruit maintainers and contributors',
-      'Post about the revival on relevant forums, link to good-first-issue labelled issues, and respond promptly to new contributors.',
-      4, 'long-term', 'weeks', 'community'
-    ));
+    if (analysis.repository.stargazers_count >= 50) {
+      items.push(item(
+        'Recruit maintainers and contributors',
+        `Announce the revival of ${repoName}, add good-first-issue labels, and publish CONTRIBUTING.md guidelines.`,
+        4, 'long-term', 'weeks', 'community'
+      ));
+    } else {
+      items.push(item(
+        'Package for reproducible local / container runs',
+        `Add clean environment templating (.env.example) or lightweight Dockerfile so anyone can spin up ${repoName} reliably.`,
+        4, 'long-term', 'days', 'ci-cd'
+      ));
+    }
 
     items.push(item(
       'Establish a project roadmap',
-      'Define a public roadmap with prioritised milestones so the community understands the project direction.',
+      `Publish prioritized milestones in ${repoName} so future contributors know what features and maintenance tasks come next.`,
       4, 'long-term', 'days', 'documentation'
     ));
 
@@ -438,6 +496,16 @@ export class BlueprintGenerator {
   ): string {
     const repo = analysis.repository;
     const ageYears = (analysis.lastCommitAge / 365).toFixed(1);
+    const starLabel = repo.stargazers_count === 1 ? 'star' : 'stars';
+    const forkLabel = repo.forks_count === 1 ? 'fork' : 'forks';
+    const footprint =
+      repo.stargazers_count >= 500
+        ? 'strong community adoption'
+        : repo.stargazers_count >= 25
+          ? 'notable historical interest'
+          : repo.stargazers_count > 0
+            ? 'an early-stage or personal project footprint'
+            : 'minimal recorded GitHub traction so far';
 
     return [
       `**${repo.full_name}** has an overall revival score of **${overallScore}/100**.`,
@@ -449,8 +517,8 @@ export class BlueprintGenerator {
       ``,
       `${this.recommendationReason(recommendation, analysis)}`,
       ``,
-      `The project has ${repo.stargazers_count.toLocaleString()} stars and ${repo.forks_count.toLocaleString()} forks,`,
-      `indicating ${analysis.marketRelevance > 60 ? 'strong' : analysis.marketRelevance > 30 ? 'moderate' : 'limited'} historical interest.`,
+      `The project has ${repo.stargazers_count.toLocaleString()} ${starLabel} and ${repo.forks_count.toLocaleString()} ${forkLabel},`,
+      `reflecting ${footprint}.`,
       `${repo.language ? `The primary language is **${repo.language}**.` : ''}`,
     ].join('\n');
   }

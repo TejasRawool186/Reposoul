@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { CheckCircle2, AlertTriangle, Layers, ArrowRight } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Layers, ArrowRight, Sparkles, Copy, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -54,10 +54,66 @@ function RecBanner({ rec, reason }: { rec: Recommendation; reason?: string }) {
   );
 }
 
-function BlueprintWorkspaceCTA({ owner, repo }: { owner: string; repo: string }) {
+function buildKiroExecutionPrompt(
+  owner: string,
+  repo: string,
+  actionItems: any[],
+  workspaceId: string | null,
+): string {
+  const fullName = `${owner}/${repo}`;
+  const tasksText = (actionItems ?? [])
+    .slice(0, 8)
+    .map((a, idx) => `   ${idx + 1}. [P${a.priority ?? idx + 1} · ${a.phase ?? 'revive'}] ${a.title}: ${a.description}`)
+    .join('\n');
+
+  const wsHint = workspaceId
+    ? `workspace ID "${workspaceId}"`
+    : `the workspace for "${fullName}"`;
+
+  return `Revive https://github.com/${fullName} inside this empty trusted folder and stream live progress to REPOSOUL via Cloud MCP:
+
+1. Clone the repository into the current empty directory:
+   git clone https://github.com/${fullName}.git .
+
+2. Call REPOSOUL \`list_workspaces\` to confirm ${wsHint}, then call \`report_task_started\` with title "Execute ${repo} revival blueprint".
+
+3. Execute these prioritized modernization tasks step-by-step (calling \`report_task_progress\` after key milestones):
+${tasksText || `   1. Inspect codebase structure, update outdated dependencies, and add automated verification tests.`}
+
+4. Run the project's build/smoke/test verification locally, call REPOSOUL \`report_validation_result\` with the real pass/fail output, and finish with \`report_task_completed\`.`;
+}
+
+function BlueprintWorkspaceCTA({
+  owner,
+  repo,
+  actionItems,
+}: {
+  owner: string;
+  repo: string;
+  actionItems: any[];
+}) {
   const [status, setStatus] = useState<'idle' | 'creating' | 'opening' | 'done' | 'error'>('idle');
   const [msg, setMsg] = useState('');
   const [createdId, setCreatedId] = useState<string | null>(null);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [showPrompt, setShowPrompt] = useState(false);
+
+  const kiroPrompt = useMemo(
+    () => buildKiroExecutionPrompt(owner, repo, actionItems, createdId),
+    [owner, repo, actionItems, createdId],
+  );
+
+  async function handleCopyPrompt() {
+    triggerHaptic('tap');
+    try {
+      await navigator.clipboard.writeText(kiroPrompt);
+      setCopiedPrompt(true);
+      setShowPrompt(true);
+      window.setTimeout(() => setCopiedPrompt(false), 2200);
+    } catch {
+      setShowPrompt(true);
+    }
+  }
 
   async function handleOpen() {
     setStatus('creating');
@@ -91,7 +147,7 @@ function BlueprintWorkspaceCTA({ owner, repo }: { owner: string; repo: string })
         if (openData?.code === 'LOCAL_AGENT_REQUIRED') {
           triggerHaptic('success');
           setStatus('done');
-          setMsg('Resurrection Chamber registered! Open the chamber below to watch live Kiro Remote MCP task & validation updates.');
+          setMsg('Resurrection Chamber registered! Copy the Kiro Execution Prompt below, run it in an empty trusted Kiro IDE folder, and watch Open Chamber -> Live Feed.');
           return;
         }
         throw new Error(openData.error ?? 'Failed to open in Kiro');
@@ -108,47 +164,74 @@ function BlueprintWorkspaceCTA({ owner, repo }: { owner: string; repo: string })
   }
 
   return (
-    <div className="bg-surface border border-border rounded-lg p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-      <div className="flex items-start gap-3.5">
-        <SoulMascot
-          state={status === 'done' ? 'victory' : status === 'error' ? 'broken' : 'resurrection'}
-          size="sm"
-        />
-        <div>
-          <p className="text-sm font-semibold text-text-primary">Ready to launch the Resurrection Chamber?</p>
-          <p className="text-xs text-text-secondary mt-0.5">
-            Register a Resurrection Chamber for this blueprint and stream updates from Kiro IDE, or clone locally via CLI:
-          </p>
-          <p className="text-xs text-primary mt-1.5 font-mono">
-            reposoul workspace {owner}/{repo}
-          </p>
-          {msg && (
-            <p className={`text-xs mt-2 font-mono ${status === 'error' ? 'text-error' : 'text-success'}`}>
-              {msg}
+    <div className="bg-surface border border-border rounded-lg p-5 space-y-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <SoulMascot
+            state={status === 'done' ? 'victory' : status === 'error' ? 'broken' : 'resurrection'}
+            size="sm"
+          />
+          <div>
+            <p className="text-sm font-semibold text-text-primary">Ready to launch the Resurrection Chamber?</p>
+            <p className="text-xs text-text-secondary mt-0.5">
+              Register the chamber, then copy the generated Kiro Prompt into an empty trusted folder in Kiro IDE to clone, execute this plan, and stream progress back live.
             </p>
-          )}
+            <p className="text-xs text-primary mt-1.5 font-mono">
+              reposoul workspace {owner}/{repo}
+            </p>
+            {msg && (
+              <p className={`text-xs mt-2 font-mono ${status === 'error' ? 'text-error' : 'text-success'}`}>
+                {msg}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="flex gap-2 flex-shrink-0 flex-wrap">
+          <Button
+            size="sm"
+            onClick={handleOpen}
+            loading={status === 'creating' || status === 'opening'}
+            disabled={status === 'done'}
+          >
+            {status === 'creating'
+              ? 'Creating chamber…'
+              : status === 'opening'
+                ? 'Connecting…'
+                : status === 'done'
+                  ? 'Chamber Ready ✓'
+                  : 'Launch Chamber'}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={handleCopyPrompt}
+          >
+            {copiedPrompt ? <Check className="w-3.5 h-3.5 text-success" aria-hidden /> : <Copy className="w-3.5 h-3.5" aria-hidden />}
+            <span>{copiedPrompt ? 'Copied Kiro Prompt' : 'Copy Kiro Prompt'}</span>
+          </Button>
+          <Link href={createdId ? `/workspaces/${createdId}` : '/workspaces'}>
+            <Button size="sm" variant="ghost">
+              {createdId ? 'Open Chamber →' : 'View Chambers'}
+            </Button>
+          </Link>
         </div>
       </div>
-      <div className="flex gap-2 flex-shrink-0 flex-wrap">
-        <Button
-          size="sm"
-          onClick={handleOpen}
-          loading={status === 'creating' || status === 'opening'}
-          disabled={status === 'done'}
+
+      <div className="border-t border-border/70 pt-3">
+        <button
+          type="button"
+          onClick={() => setShowPrompt(v => !v)}
+          className="inline-flex items-center gap-1.5 text-xs font-mono text-text-muted hover:text-primary transition-colors"
         >
-          {status === 'creating'
-            ? 'Creating chamber…'
-            : status === 'opening'
-              ? 'Connecting…'
-              : status === 'done'
-                ? 'Chamber Ready ✓'
-                : 'Launch Chamber'}
-        </Button>
-        <Link href={createdId ? `/workspaces/${createdId}` : '/workspaces'}>
-          <Button size="sm" variant="secondary">
-            {createdId ? 'Open Chamber →' : 'View Chambers'}
-          </Button>
-        </Link>
+          {showPrompt ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          <span>{showPrompt ? 'Hide Kiro Execution Prompt' : 'Preview Kiro Execution Prompt'}</span>
+        </button>
+
+        {showPrompt && (
+          <pre className="mt-2.5 p-3.5 rounded-lg bg-[#09090B] border border-border text-xs font-mono text-text-secondary whitespace-pre-wrap overflow-x-auto leading-relaxed">
+            {kiroPrompt}
+          </pre>
+        )}
       </div>
     </div>
   );
@@ -324,9 +407,15 @@ export default function BlueprintPage() {
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Layers className="w-4 h-4 text-primary" aria-hidden />
                 <CardTitle>Prioritized Implementation Sequence</CardTitle>
+                {bp.aiEnhanced && (
+                  <Badge variant="default">
+                    <Sparkles className="w-3 h-3 mr-1 text-primary inline" aria-hidden />
+                    AI Tailored{bp.aiContextFiles?.length ? ` (${bp.aiContextFiles.slice(0, 3).join(', ')})` : ''}
+                  </Badge>
+                )}
               </div>
               <span className="text-xs font-mono text-text-secondary">
                 {doneCount}/{totalActions} completed ({progressPct}%)
@@ -473,7 +562,7 @@ export default function BlueprintPage() {
       )}
 
       {/* Workspace CTA */}
-      <BlueprintWorkspaceCTA owner={owner} repo={repo} />
+      <BlueprintWorkspaceCTA owner={owner} repo={repo} actionItems={bp.actionItems ?? []} />
     </PageEnter>
   );
 }

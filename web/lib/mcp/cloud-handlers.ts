@@ -210,8 +210,10 @@ export class CloudMcpHandlers {
     this.enforceAuthorization(ctx, 'generate_blueprint');
     return this.timed(ctx, 'generate_blueprint', args, async () => {
       const { ReposoulHunter }   = getDistModule('./reposoul');
+      const { personalizeBlueprintWithGroq } = await import('@/lib/ai-blueprint');
       const hunter    = new ReposoulHunter(buildGitHubAuth(ctx.githubToken));
-      const blueprint = await hunter.generateBlueprint(String(args.repository), { mlEnhanced: Boolean(args.mlEnhanced) });
+      const deterministic = await hunter.generateBlueprint(String(args.repository), { mlEnhanced: Boolean(args.mlEnhanced) });
+      const blueprint = await personalizeBlueprintWithGroq(deterministic, String(args.repository), ctx.githubToken);
       if (args.format && args.format !== 'json') {
         const { BlueprintFormatter } = getDistModule('./services/blueprint-formatter');
         const formatter = new BlueprintFormatter();

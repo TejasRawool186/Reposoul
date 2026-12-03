@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getReposoulHunter } from '@/lib/reposoul-server';
+import { personalizeBlueprintWithGroq } from '@/lib/ai-blueprint';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,7 +20,8 @@ export async function GET(req: NextRequest) {
     }
 
     const hunter = getReposoulHunter(token);
-    const blueprint = await hunter.generateBlueprint(repo);
+    const deterministic = await hunter.generateBlueprint(repo);
+    const blueprint = await personalizeBlueprintWithGroq(deterministic, repo, token);
 
     return NextResponse.json(blueprint);
   } catch (err: any) {
