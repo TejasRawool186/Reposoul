@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { HauntedWebLayer } from './HauntedWebLayer';
+import { RepoSoulLogo } from './branding/RepoSoulLogo';
+import { FloatingPumpkins } from './mascots/FloatingPumpkins';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -15,7 +17,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname === '/' ||
     pathname?.startsWith('/landing') ||
     pathname?.startsWith('/sign-in') ||
-    pathname?.startsWith('/sign-up');
+    pathname?.startsWith('/sign-up') ||
+    pathname?.startsWith('/oauth');
 
   useEffect(() => {
     setMounted(true);
@@ -64,14 +67,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar />
-        <div className="relative flex-1 flex flex-col">
+        <div className="relative flex-1 flex flex-col overflow-x-clip">
           <HauntedWebLayer />
+          {!pathname?.includes('/validate') && !pathname?.includes('/release') && (
+            <FloatingPumpkins variant="workbench" />
+          )}
           <main id="main-content" className="page-content flex-1 px-4 sm:px-6 py-6 w-full max-w-6xl mx-auto">
             {children}
           </main>
           <footer className="page-content border-t border-border/80 py-4 px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-text-muted">
-            <span className="tracking-wider uppercase">
-              REPOSOUL &mdash; Give abandoned software a second life
+            <span className="inline-flex items-center gap-2 tracking-wider uppercase">
+              <RepoSoulLogo size={16} decorative />
+              <span>REPOSOUL &mdash; Give abandoned software a second life</span>
             </span>
             <span className="font-mono text-text-subtle">
               Open Source Resurrection Workbench

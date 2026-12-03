@@ -10,11 +10,18 @@ export const metadata: Metadata = {
   title: 'REPOSOUL — Open Source Resurrection Workbench',
   description:
     'Give abandoned software a second life. Discover abandoned repositories, investigate their condition, generate revival blueprints, and rebuild them with Kiro IDE.',
-  icons: { icon: '/favicon.svg' },
+  icons: {
+    icon: [
+      { url: '/favicon.png', sizes: '32x32', type: 'image/png' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: '/apple-icon.png',
+  },
   openGraph: {
     title: 'REPOSOUL — Open Source Resurrection Workbench',
     description: 'Give abandoned software a second life.',
     type: 'website',
+    images: [{ url: '/mascot/reposoul_logo.png', width: 975, height: 1067, alt: 'REPOSOUL Flame Logo' }],
   },
 };
 

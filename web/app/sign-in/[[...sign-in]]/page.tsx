@@ -1,5 +1,6 @@
 import { SignIn } from '@clerk/nextjs';
 import { Suspense } from 'react';
+import { RepoSoulLogo } from '@/components/branding/RepoSoulLogo';
 
 export default function SignInPage() {
   return (
@@ -11,8 +12,10 @@ export default function SignInPage() {
       </div>
 
       <div className="relative flex flex-col items-center gap-6">
-        <div className="text-center">
-          <div className="text-3xl mb-2 animate-flicker" aria-hidden>🔥</div>
+        <div className="text-center flex flex-col items-center">
+          <div className="mb-2">
+            <RepoSoulLogo size={38} priority decorative />
+          </div>
           <div className="font-display text-text-primary tracking-widest" style={{ fontSize: '18px' }}>REPOSOUL</div>
           <div className="text-text-muted mt-1" style={{ fontSize: '11px', letterSpacing: '0.12em' }}>RESURRECTION WORKBENCH</div>
         </div>

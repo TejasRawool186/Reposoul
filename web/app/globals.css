@@ -38,6 +38,15 @@
   --tomb-4: #cdbdf3;
   --tomb-5: #8fa2ab;
 
+  /* Haunted gothic mascot visual-blending tokens */
+  --reposoul-background:  #08080A;
+  --reposoul-surface:     #111014;
+  --reposoul-purple:      #32152F;
+  --reposoul-purple-dark: #1D0B1C;
+  --reposoul-orange:      #FF8A00;
+  --reposoul-amber:       #FFB52E;
+  --reposoul-glow:        #FF6500;
+
   /* Halloween.js controlled theme hooks — sit below dialogs/popovers (z-50) */
   --halloween-color: rgba(168, 162, 158, 0.24);
   --halloween-page-z-index: 15;
@@ -651,5 +660,8 @@ html.spider-tremor section {
     animation-duration:       0.001ms !important;
     animation-iteration-count: 1      !important;
     transition-duration:      0.001ms !important;
+  }
+  .reposoul-animated-mascot {
+    display: none !important;
   }
 }

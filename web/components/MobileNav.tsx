@@ -14,6 +14,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { SoulMascot } from './SoulMascot';
+import { RepoSoulLogo } from './branding/RepoSoulLogo';
 import { triggerHaptic } from '@/lib/haptics';
 
 const NAV = [
@@ -83,7 +84,7 @@ export function MobileNav() {
       >
         <div className="flex items-center justify-between px-4 py-4 border-b border-border">
           <Link href="/" className="flex items-center gap-2.5" onClick={() => setOpen(false)}>
-            <img src="/reposoul-icon.svg" alt="REPOSOUL" width={24} height={24} className="w-6 h-6" />
+            <RepoSoulLogo size={24} priority decorative />
             <div>
               <div className="font-display text-text-primary text-base leading-tight tracking-wide">REPOSOUL</div>
               <div className="text-text-muted text-[10px] tracking-widest uppercase">Workbench</div>

@@ -17,6 +17,13 @@ import { SoulMascot } from '@/components/SoulMascot';
 import { GraveyardTombstone, type TombstoneVariant } from '@/components/GraveyardTombstone';
 import { HauntedSoundControl } from '@/components/HauntedSoundControl';
 import { HauntedSpiderWeb } from '@/components/HauntedSpiderWeb';
+import { RepoSoulLogo } from '@/components/branding/RepoSoulLogo';
+import {
+  FloatingPumpkins,
+  HauntedBat,
+  HauntedCrow,
+  HauntedJack,
+} from '@/components/mascots/MascotLayer';
 import type { TombstoneRepository } from '@/lib/graveyard';
 import { MASCOT_MANIFEST, type SoulState } from '@/lib/mascot-manifest';
 import { RevealSection } from '@/components/MotionPrimitives';
@@ -110,11 +117,14 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
         <div className="absolute inset-0" style={{ backgroundImage: 'var(--grain)', opacity: 0.06, mixBlendMode: 'overlay' }} />
       </div>
 
+      {/* Controlled floating pumpkins across safe empty margins */}
+      <FloatingPumpkins variant="landing" />
+
       {/* Navbar */}
       <nav className="fixed top-0 inset-x-0 z-50 border-b border-border/70 bg-background/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-5 sm:px-6 h-14 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5">
-            <img src="/reposoul-icon.svg" alt="REPOSOUL" width={24} height={24} className="w-6 h-6" />
+            <RepoSoulLogo size={24} priority decorative />
             <div>
               <span className="font-display text-text-primary tracking-widest text-base">REPOSOUL</span>
               <span className="hidden sm:inline text-text-muted ml-2.5 text-[10px] tracking-[0.14em] uppercase">
@@ -173,8 +183,8 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
       </nav>
 
       {/* Hero (z-10 foreground content stays cleanly above the z-[2] flying witch) */}
-      <section className="relative z-10 pt-28 sm:pt-32 pb-20 px-5 sm:px-6">
-        <div className="max-w-5xl mx-auto flex flex-col items-center text-center">
+      <section className="relative z-10 pt-28 sm:pt-32 pb-20 px-5 sm:px-6 overflow-x-clip">
+        <div className="relative z-10 max-w-5xl mx-auto flex flex-col items-center text-center">
           <div className="mb-5">
             <SoulMascot state="idle" size="hero" priority />
           </div>
@@ -269,8 +279,9 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
         `}</style>
       </section>
 
-      {/* 6-Stage Ritual */}
+      {/* 6-Stage Ritual — From graveyard to rebirth */}
       <section id="journey" className="relative z-10 py-24 px-5 sm:px-6 overflow-hidden">
+        <HauntedBat />
         <HauntedSpiderWeb position="bottom-right" size="small" opacity={0.055} desktopOnly />
         <div className="max-w-6xl mx-auto page-content">
           <RevealSection className="text-center mb-14">
@@ -344,8 +355,9 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
         </div>
       </section>
 
-      {/* Features */}
+      {/* Features — Serious tooling, haunted identity */}
       <section id="features" className="relative z-10 py-24 px-5 sm:px-6 overflow-hidden">
+        <HauntedCrow />
         <HauntedSpiderWeb position="bottom-left" size="small" opacity={0.055} desktopOnly />
         <div className="max-w-6xl mx-auto page-content">
           <RevealSection className="text-center mb-14">
@@ -424,57 +436,62 @@ export function LandingExperience({ withClerkAuth = true }: { withClerkAuth?: bo
         </div>
       </section>
 
-      {/* Final CTA */}
-      <section className="relative py-28 px-5 sm:px-6 text-center overflow-hidden">
-        <div
-          aria-hidden
-          className="absolute inset-0 pointer-events-none"
-          style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 100%, rgba(153,27,27,0.22) 0%, transparent 70%)' }}
-        />
-        <RevealSection className="relative max-w-2xl mx-auto">
-          <h2
-            className="font-display text-4xl sm:text-6xl text-text-primary mb-5"
-            style={{ letterSpacing: '-0.02em', textShadow: '0 0 40px rgba(153,27,27,0.35)' }}
-          >
-            The graveyard is full.
-          </h2>
-          <p className="font-display-italic text-text-secondary text-lg sm:text-xl mb-9">
-            Pick a forgotten repository. Start the resurrection.
-          </p>
-          <Link
-            href="/discover"
-            onClick={() => triggerHaptic('tap')}
-            className="tactile-btn inline-flex items-center gap-2 px-9 py-3.5 rounded-pill font-semibold text-sm bg-phoenix-rise text-[#09090B] shadow-glow"
-          >
-            <span>Begin the First Resurrection</span>
-            <ArrowRight className="w-4 h-4" aria-hidden />
-          </Link>
-        </RevealSection>
-      </section>
+      {/* Bottom Graveyard Finale (Final CTA + Footer with bottom-right HauntedJack emerging) */}
+      <div className="relative overflow-hidden">
+        <HauntedJack />
 
-      {/* Footer */}
-      <footer className="border-t border-border/60 py-8 px-5 sm:px-6">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <img src="/reposoul-icon.svg" alt="REPOSOUL" width={20} height={20} className="w-5 h-5" />
-            <span className="font-display text-text-primary tracking-widest text-sm">REPOSOUL</span>
-          </div>
-          <p className="font-display-italic text-text-muted text-xs">Give abandoned software a second life.</p>
-          <div className="flex items-center gap-4 text-xs text-text-secondary">
-            <Link href="/discover" className="hover:text-primary transition-colors">Graveyard</Link>
-            <Link href="/setup" className="hover:text-primary transition-colors">Setup</Link>
-            <Link href="/dashboard" className="hover:text-primary transition-colors">Dashboard</Link>
-            <a
-              href="https://github.com/TejasRawool186/Reposoul"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-primary transition-colors"
+        {/* Final CTA */}
+        <section className="relative z-10 py-28 px-5 sm:px-6 text-center">
+          <div
+            aria-hidden
+            className="absolute inset-0 pointer-events-none"
+            style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 100%, rgba(153,27,27,0.22) 0%, transparent 70%)' }}
+          />
+          <RevealSection className="relative max-w-2xl mx-auto">
+            <h2
+              className="font-display text-4xl sm:text-6xl text-text-primary mb-5"
+              style={{ letterSpacing: '-0.02em', textShadow: '0 0 40px rgba(153,27,27,0.35)' }}
             >
-              GitHub
-            </a>
+              The graveyard is full.
+            </h2>
+            <p className="font-display-italic text-text-secondary text-lg sm:text-xl mb-9">
+              Pick a forgotten repository. Start the resurrection.
+            </p>
+            <Link
+              href="/discover"
+              onClick={() => triggerHaptic('tap')}
+              className="tactile-btn inline-flex items-center gap-2 px-9 py-3.5 rounded-pill font-semibold text-sm bg-phoenix-rise text-[#09090B] shadow-glow"
+            >
+              <span>Begin the First Resurrection</span>
+              <ArrowRight className="w-4 h-4" aria-hidden />
+            </Link>
+          </RevealSection>
+        </section>
+
+        {/* Footer */}
+        <footer className="relative z-20 border-t border-border/60 py-8 px-5 sm:px-6">
+          <div className="max-w-6xl mx-auto sm:pr-56 md:pr-72 lg:pr-80 xl:pr-80 2xl:pr-72 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <RepoSoulLogo size={20} decorative />
+              <span className="font-display text-text-primary tracking-widest text-sm">REPOSOUL</span>
+            </div>
+            <p className="font-display-italic text-text-muted text-xs">Give abandoned software a second life.</p>
+            <div className="flex items-center gap-4 text-xs text-text-secondary">
+              <Link href="/discover" className="hover:text-primary transition-colors">Graveyard</Link>
+              <Link href="/setup" className="hover:text-primary transition-colors">Setup</Link>
+              <Link href="/dashboard" className="hover:text-primary transition-colors">Dashboard</Link>
+              <a
+                href="https://github.com/TejasRawool186/Reposoul"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-primary transition-colors"
+              >
+                GitHub
+              </a>
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 }

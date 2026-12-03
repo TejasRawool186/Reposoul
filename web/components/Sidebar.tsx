@@ -14,6 +14,7 @@ import {
   PanelLeftOpen,
 } from 'lucide-react';
 import { SoulMascot } from './SoulMascot';
+import { RepoSoulLogo } from './branding/RepoSoulLogo';
 import { triggerHaptic } from '@/lib/haptics';
 
 interface NavItem {
@@ -56,13 +57,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
           collapsed ? 'justify-center' : ''
         }`}
       >
-        <img
-          src="/reposoul-icon.svg"
-          alt="REPOSOUL"
-          width={24}
-          height={24}
-          className="w-6 h-6 shrink-0"
-        />
+        <RepoSoulLogo size={24} priority decorative />
         {!collapsed && (
           <div className="min-w-0">
             <div className="font-display text-text-primary text-base leading-tight truncate tracking-wide">
