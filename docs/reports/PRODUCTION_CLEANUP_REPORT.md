@@ -11,7 +11,7 @@
 REPOSOUL has been standardized for maintainability and Vercel deployment while preserving all CLI, MCP server, dashboard UI, Witch & Spider atmosphere effects, Soul mascot assets, and licensing files.
 
 Key outcomes:
-- Consolidated all project documentation into `docs/`, leaving only `README.md` (alongside `LICENSE` and `NOTICE.md`) at the repository root.
+- Consolidated all project documentation into `docs/`, leaving only `README.md` (alongside `LICENSE`) at the repository root.
 - Removed verified unused/obsolete files and directories while retaining every Soul mascot GIF/PNG, Witch/Spider GIF/PNG, logo asset, and test suite.
 - Defined explicit runtime boundaries between Vercel Node.js serverless API routes and Local REPOSOUL Agent routes (`web/lib/runtime.ts`, `web/lib/reposoul-server.ts`, `web/lib/env.ts`).
 - Fixed a critical Webpack server bundling bug (`web/lib/reposoul-server.ts` where Webpack stripped `createRequire` from `'module'` into `void 0`) and a duplicate JSX block in `web/components/Topbar.tsx`, verified afterward with a live HTTP `200` on `POST /api/search` under `VERCEL=1`.
@@ -22,7 +22,7 @@ Key outcomes:
 ## 2. Root & Directory Standardization
 
 ### Final Root Entries (Non-Ignored Tracked Structure)
-- Documentation & legal: `README.md`, `LICENSE`, `NOTICE.md`, `docs/`
+- Documentation & legal: `README.md`, `LICENSE`, `docs/`
 - Configuration & build: `package.json`, `package-lock.json`, `tsconfig.json`, `tsconfig.test.json`, `vitest.config.ts`, `eslint.config.mjs`, `.prettierrc`, `.prettierignore`, `.nvmrc` (`20`), `.gitignore`, `.env.example`
 - Code & assets: `src/`, `tests/`, `web/`, `data/`, `assets/`, `.kiro/`, `.github/`
 - Local gitignored artifacts: `.env`, `web/.env.local`, `dist/`, `web/.next/`, `coverage/`, `node_modules/`, `web/node_modules/`

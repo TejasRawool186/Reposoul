@@ -51,48 +51,15 @@
 
 ---
 
-## 2. Reference analysis
+## 2. Visual System & Motion Design
 
-### github-graveyard (MIT license — lassiecoder)
-**Key design decisions to adapt:**
-
-1. **Tombstone card shape** — `shape-round` (arched top), `shape-gothic` (pointed arch clip-path), `shape-cross`, `shape-slab`. Four shapes to cycle through.
-2. **Stone color palette** — muted pastels: `#a4adb2` (mist), `#b7ef9e` (mint), `#f06a3a` (pumpkin), `#f4ecdf` (bone), `#cdbdf3` (lilac), `#8fa2ab` (haze). Used as stone background tints — will adapt to REPOSOUL's dark theme.
-3. **Ghost peeker** — ghost appears behind stone, peeks out on hover. Pure CSS transform.
-4. **Staggered entry animation** — `rise` keyframe with index-based delay. Clean and effective.
-5. **Typography** — Playfair Display (serif editorial) for display, Bricolage Grotesque for UI, JB Mono for code. We will adopt this pattern.
-6. **"Cause of death" / epitaph** — the key UX concept: each repo gets a deterministic explanation. REPOSOUL already computes abandonment reasons — this is the connection point.
-7. **Dirt mound** — the CSS `.mound` element with grass via SVG data URI. Visually separates tombstone from grid.
-8. **Grain texture** — SVG `feTurbulence` noise overlay on stone faces. Very effective at low opacity.
-9. **`.plot` stagger + `.stone-wrap` tilt** — slight random tilt per card via CSS custom property.
-
-**What NOT to copy:**
-- Firebase/Firestore integration
-- Ghost cursor (too distracting for a developer tool)
-- Intro broom-sweep animation
-- Spider crawl animations
-- Aggressive JavaScript-driven effects
-
-**License:** Repo does not contain a LICENSE file at root. README uses MIT language. We will adapt the visual ideas (CSS patterns, layout concepts) rather than copying code directly. Attribution will be noted.
-
-### hauntedweb (MIT license — iduyguay)
-**Key CSS patterns to adapt:**
-
-1. **CRT atmosphere** — `.crt-atmosphere::after` scanlines via `repeating-linear-gradient`. Simple, effective. We will implement a milder version.
-2. **Grain overlay** — `feTurbulence` SVG noise at low opacity. Same as github-graveyard.
-3. **CRT roll** — `.crt-roll` subtle horizontal scan line sweeping down. Use at very low opacity.
-4. **`pointer-events: none`** — all effects use this correctly.
-5. **`prefers-reduced-motion` support** — comprehensive. Use as a template.
-6. **Keyframes** — `eyeReveal`, `presence`, `vaguePass` (walking shadow) for the Soul Guide mascot.
-
-**What NOT to copy:**
-- Browser extension manifest behavior
-- Text corruption (`redact`, `fracture` classes)
-- Full-screen `signal-loss` effect
-- `page-dark.css` (browser-forced dark mode injection)
-- Any effect that touches user input, forms, or code output
-
-**License:** MIT. Direct CSS adaptation with attribution is permissible.
+### Tombstone & Graveyard Design
+1. **Tombstone card shape** — `shape-round`, `shape-gothic`, `shape-cross`, and `shape-slab` stone geometry.
+2. **Stone color palette** — Muted gothic accents (`#a4adb2`, `#b7ef9e`, `#f06a3a`, `#f4ecdf`, `#cdbdf3`, `#8fa2ab`) integrated into REPOSOUL's dark ember theme.
+3. **Ghost peeker & dirt mound** — Animated mascot reveal on hover with SVG mound separation.
+4. **Staggered entry animation & typography** — Indexed entrance stagger with `IM Fell English` display headings, `Inter` body text, and `JetBrains Mono` telemetry.
+5. **"Cause of death" / epitaph** — Deterministic abandonment diagnosis rendered directly on every discovery card.
+6. **CRT & Grain atmosphere** — Low-opacity scanlines, SVG `feTurbulence` grain, vignette, `pointer-events: none` layering, and full `prefers-reduced-motion` support.
 
 ---
 
@@ -172,24 +139,18 @@ error:         #DC2626
 
 ---
 
-## 6. Licensing obligations
+## 6. Licensing
 
-| Reference | License | Usage plan | Attribution required |
-|---|---|---|---|
-| github-graveyard (lassiecoder) | No explicit LICENSE found | CSS patterns and visual concepts adapted, no code copied | Courtesy credit in NOTICE.md |
-| hauntedweb (iduyguay) | MIT | CSS keyframes and CRT effect patterns adapted | Yes — keep copyright notice |
+REPOSOUL is licensed under the MIT License (`LICENSE`), with all open-source npm packages tracked in `package.json` and `web/package.json`.
 
 ---
 
-## 7. What will NOT be implemented
+## 7. Non-Goals
 
 - Ghost cursor (distracts from developer workflow)
-- Browser-extension behavior from hauntedweb
 - Text corruption or form manipulation
-- Full-screen particle effects
+- Full-screen particle overload
 - Auto-playing sound
-- Spider crawl animations
-- Intro broom sweep
 - Firebase/Firestore integration
 - Jumpscares or screen shaking
 

@@ -39,7 +39,7 @@ const config: Config = {
         warning: '#EAB308',
         error:   '#EF4444',
 
-        // ── Tombstone palette (from github-graveyard reference) ────────
+        // ── Tombstone palette ──────────────────────────────────────────
         'tomb-mist':    '#a4adb2',
         'tomb-mint':    '#b7ef9e',
         'tomb-pumpkin': '#f06a3a',

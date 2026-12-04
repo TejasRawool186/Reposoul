@@ -43,10 +43,10 @@
 | `web/next.config.mjs` | **UPDATE** | Add `outputFileTracingRoot` / `outputFileTracingIncludes` (or `vercel.json`) for tracing `../dist/**` and external packages cleanly on Vercel. |
 | `.github/**` | **KEEP / UPDATE** | Keep PR/Issue templates and `ci.yml`; update CI to also typecheck & build `web/`. |
 | `.kiro/**` | **KEEP** | Steering files (`architecture.md`, `coding-standards.md`, `licensing-and-attribution.md`, `product.md`, `security.md`) and `.kiro/settings/mcp.json`. |
-| `LICENSE`, `NOTICE.md` | **KEEP** | MIT License and third-party copyright/attribution notices. |
+| `LICENSE` | **KEEP** | MIT License. |
 
 ### C. Root Documentation & Historical Reports — **KEEP AND REORGANIZE**
-Root must contain **only `README.md`** for project documentation (plus legal `LICENSE` and `NOTICE.md`).
+Root must contain **only `README.md`** for project documentation (plus `LICENSE`).
 
 | Current Path | Target Path | Classification | Reason |
 |---|---|---|---|

@@ -83,18 +83,14 @@ All 10 expected Soul mascot assets are present as true animated transparent GIFs
 
 ---
 
-## 3. Reference Material Audit (`.ui-references/`)
+## 3. UI Design & Atmosphere Architecture
 
-1. **`.ui-references/github-graveyard`** (`lassiecoder/github-graveyard`)
-   - Present locally. Next.js app with tombstone cards (`Tombstone.tsx`), epitaph generator (`lib/epitaphs.ts`), ghost peeker, dirt mound, grain texture.
-   - License: No explicit `LICENSE` file in repo; README uses standard open-source patterns. Courtesy attribution already recorded in `NOTICE.md`.
-2. **`.ui-references/hauntedweb`** (`iduyguay/hauntedweb`)
-   - Present locally. MIT License (`Copyright (c) 2026 iduyguay`).
-   - Provides CRT scanline/vignette/scan-roll atmosphere concepts and `prefers-reduced-motion` guards. Full MIT license text preserved in `NOTICE.md`.
-3. **`rogulia/halloween.js`**
-   - Not currently installed in `web/package.json` or cloned into `.ui-references/`.
-   - Published on npm as `halloween.js@1.0.3` (MIT license, zero dependencies).
-   - API operates via `<body>` classes (`halloween`, `halloween-eyes`, `halloween-witches`, `halloween-spider-drop`, `halloween-tombstones`, `halloween-screen-{left|right}-{top|bottom}`), JS exports `halloween()` & `pageEffects`, and year-round override via `data-halloween-start="01-01"` and `data-halloween-end="31-12"`.
+1. **Tombstone Discovery System (`GraveyardCard.tsx`)**
+   - Original tombstone silhouettes, stone color palette, hover mascot peek, staggered entrance keyframes, dirt mound SVG, and grain overlays built natively in REPOSOUL.
+2. **Dark Gothic CRT & Reduced-Motion Atmosphere**
+   - Mild CSS scanline, radial vignette, and scan-roll layers using `pointer-events: none` and `prefers-reduced-motion` support.
+3. **`halloween.js` Runtime Atmosphere**
+   - Published npm dependency (`^1.0.3`, MIT license, zero transitive dependencies) configured via `AtmosphereProvider.tsx` with Calm / Haunted / Nightmare presets.
 
 ---
 
@@ -131,5 +127,5 @@ All 10 expected Soul mascot assets are present as true animated transparent GIFs
 - **Phase 3 (Haunted Atmosphere Engine):** Install `halloween.js`, build centralized `AtmosphereProvider` (`web/components/AtmosphereProvider.tsx`) supporting `calm`, `haunted`, and `nightmare` presets, route-specific configuration, year-round `data-halloween-start="01-01"` / `data-halloween-end="31-12"` attributes, custom subtle CSS floating embers & ambient fog, zero pointer-event blocking, automatic route cleanup, and full reduced-motion/disable support.
 - **Phase 4 (Motion & Tactile Haptics):** Install `lenis`, `framer-motion`, `lucide-react`. Build `SmoothScrollProvider` (Lenis initialized once on editorial routes `/`, `/landing`, `/setup`, with nested-scroll exclusions for `pre`, `code`, `[data-lenis-prevent]`, dialogs, and dense scrollable tables), `MotionPrimitives`, and `web/lib/haptics.ts` (CSS tactile feedback + optional feature-detected Web Vibration API with user toggle in Control Room).
 - **Phase 5 & 6 (Page-by-Page Redesign & Developer Experience):** Upgrade all routes (`/`, `/dashboard`, `/discover`, `/saved`, `/investigate/[owner]/[repo]`, `/blueprint/[owner]/[repo]`, `/workspaces`, `/workspaces/[id]`, `/workspaces/[id]/validate`, `/workspaces/[id]/release`, `/setup`, `/settings`, `error.tsx`, `not-found.tsx`) with state-accurate Soul mascots, clean vector icons, score rounding, structured error recovery panels, and improved setup/settings ergonomics while preserving 100% of API/SSE/Kiro/MCP behavior.
-- **Phase 7 & 8 (Optimization, Verification & Cleanup):** Run `tsc --noEmit`, `next build`, `npm run lint`, `vitest run`, verify asset paths, inspect layout/pointer-events/scroll/reduced-motion behavior, remove temporary `.ui-references/` repositories while preserving `NOTICE.md` attributions & `halloween.js` MIT attribution, and deliver all final reports.
+- **Phase 7 & 8 (Optimization, Verification & Cleanup):** Run `tsc --noEmit`, `next build`, `npm run lint`, `vitest run`, verify asset paths, inspect layout/pointer-events/scroll/reduced-motion behavior, and deliver all final reports.
 

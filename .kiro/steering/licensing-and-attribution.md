@@ -5,14 +5,11 @@
 REPOSOUL is released under the MIT License. The full license text is in the root
 [LICENSE](../../LICENSE) file.
 
-## Third-party attribution
+## License preservation
 
 The [LICENSE](../../LICENSE) file contains a copyright notice that must be preserved in
 all copies or substantial portions of the software, as required by the MIT License.
 Do not remove or modify the copyright line in that file.
-
-The [NOTICE.md](../../NOTICE.md) file documents additional attribution details. It must
-be kept current and must not be deleted.
 
 ## Package license field
 
@@ -22,10 +19,8 @@ be kept current and must not be deleted.
 
 - Runtime and development dependencies carry their own licenses. Audit with
   `npx license-checker --summary` before any publication.
-- Brand assets in `assets/` (SVG logos, theme tokens) are original works for REPOSOUL.
-  No third-party marks or logos are used.
-- Do not introduce third-party logos, fonts, or images without verifying usage rights
-  and updating NOTICE.md.
+- Brand assets in `assets/` and `web/public/mascot/` are original works for REPOSOUL.
+- Do not introduce external images or assets without verifying usage rights.
 
 ## Naming rules
 

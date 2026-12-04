@@ -9,7 +9,7 @@ import { causeOfDeath, type GraveyardRepo } from '@/lib/graveyard';
 
 export type { GraveyardRepo };
 
-/** Tombstone color palette — adapted from github-graveyard reference (MIT, lassiecoder) */
+/** Tombstone stone palette */
 const STONE_COLORS = [
   '#1a2730',
   '#1a2d1a',

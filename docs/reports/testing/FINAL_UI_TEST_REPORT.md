@@ -49,10 +49,9 @@ Started compiled production server (`node node_modules/next/dist/bin/next start 
 
 ---
 
-## 3. Reference & Dead-Code Verification
+## 3. Asset & Dead-Code Verification
 
-- Verified `.ui-references` directory does not exist (`Test-Path .ui-references` → `False`).
-- Verified zero source files reference `.ui-references/`, `components/Header`, or `RepoCard`.
+- Verified zero unused legacy imports (`components/Header`, `RepoCard`).
 - Verified all 22 public asset files (`favicon.svg`, `reposoul-icon.svg`, 10 GIFs, 10 static PNGs) exist on disk and return HTTP `200`.
 
 ---

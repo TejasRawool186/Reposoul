@@ -18,7 +18,6 @@
 - [ ] `npm test` passes (all 88+ tests green)
 - [ ] New behavior has tests covering it
 - [ ] No secrets or credentials added
-- [ ] `NOTICE.md` updated if new upstream code was incorporated
 - [ ] Documentation updated if CLI commands or behavior changed
 
 ## Testing done

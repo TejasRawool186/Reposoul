@@ -151,7 +151,7 @@ data/                           # ML models and training data
 
 ## ⚖️ Licensing
 
-REPOSOUL is MIT licensed. By contributing you agree your contributions are released under the same license. See [LICENSE](../../LICENSE) and [NOTICE.md](../../NOTICE.md).
+REPOSOUL is MIT licensed. By contributing you agree your contributions are released under the same license. See [LICENSE](../../LICENSE).
 
 ## 🤝 Code of conduct
 
